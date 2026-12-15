@@ -2840,6 +2840,17 @@ function prism(pts: Loose, h0: Loose, h1: Loose, top: Loose, side: Loose, window
       const nF = Math.max(1, Math.floor((h1 - h0) / 30)), nC = Math.max(1, Math.floor(len / 30));
       const L = (u: Loose, v: Loose) => { const ax = g[i][0] + (g[j][0] - g[i][0]) * u, ay = g[i][1] + (g[j][1] - g[i][1]) * u;
         const bx = r[i][0] + (r[j][0] - r[i][0]) * u, by = r[i][1] + (r[j][1] - r[i][1]) * u; return [ax + (bx - ax) * v, ay + (by - ay) * v]; };
+      if (windows.art !== undefined) { // painted windows, twice the drawn ones' size to be read, a strip a floor
+        const nA = Math.max(1, Math.round(nF / 2)), strip = windowStrip(Math.max(1, Math.round(nC / 2)), windows.art, f), lerp = (a: number[], b: number[]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        for (let fl = 0; fl < nA; fl++) {
+          const a = L(0, fl / nA), b = L(1, fl / nA), c = L(1, (fl + 1) / nA), d = L(0, (fl + 1) / nA), bot = lerp(a, b), up = lerp(c, d);
+          const ux = (b[0] - a[0] + c[0] - d[0]) / 2, uy = (b[1] - a[1] + c[1] - d[1]) / 2, vx = bot[0] - up[0], vy = bot[1] - up[1];
+          if (Math.abs(ux * vy - uy * vx) < 60) continue; // seen too edge-on to show
+          ctx.save(); ctx.transform(ux / strip.width, uy / strip.width, vx / strip.height, vy / strip.height, up[0] - ux / 2, up[1] - uy / 2);
+          ctx.drawImage(strip, 0, 0); ctx.restore();
+        }
+        continue;
+      }
       ctx.beginPath();
       for (let fl = 0; fl < nF; fl++) for (let c = 0; c < nC; c++) {
         const u0 = (c + 0.22) / nC, u1 = (c + 0.78) / nC, v0 = (fl + 0.3) / nF, v1 = (fl + 0.75) / nF;
@@ -2852,6 +2863,16 @@ function prism(pts: Loose, h0: Loose, h1: Loose, top: Loose, side: Loose, window
   }
   if (top) poly(r, top); // no top: something drawn over it covers it anyway
   return r;
+}
+const STRIPS = new Map<string, HTMLCanvasElement>(), WINDOW_ART: ArtName[] = ['window-shutters', 'window-balcony', 'window-wide', 'window-flowers'];
+/** A floor of n painted windows, in the shade of a wall lit to f (prism's): baked once, then stretched over the floor. */
+function windowStrip(n: number, style: number, f: number): HTMLCanvasElement {
+  const key = n + '|' + style + '|' + f.toFixed(2); let cv = STRIPS.get(key); if (cv) return cv;
+  const C = 64, im = ART[WINDOW_ART[style]], s = Math.min(C * 0.84 / im.width, C * 0.84 / im.height);
+  cv = document.createElement('canvas'); cv.width = C * n; cv.height = C; const g = cv.getContext('2d')!; g.imageSmoothingQuality = 'high';
+  for (let i = 0; i < n; i++) g.drawImage(im, C * (i + 0.5) - im.width * s / 2, (C - im.height * s) / 2, im.width * s, im.height * s);
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(20,14,44,${Math.max(0, 0.95 - f)})`; g.fillRect(0, 0, cv.width, C);
+  STRIPS.set(key, cv); return cv;
 }
 // a rectangle in a body's frame: centre (ox, oy) along/across, size len x wid
 function rect(b: Loose, ox: Loose, oy: Loose, len: Loose, wid: Loose) {
@@ -3799,9 +3820,42 @@ const SPRITES = new Map<string, Loose>();
 let SPRITE_REC: Loose[] | null = null, spriteScale = 0;
 const SPRITE_PAD = 6, SPRITE_MAX = 300; // world units round the body (wheels, bars); sprites kept before the cache starts again
 /** Whether the level being shown uses the painted pictures (art.ts) in place of the drawn shapes. */
-const artOn = () => !!(state && state.lv.art) && artReady();
-const ART_VEHICLES = new Set(['car', 'taxi', 'bus', 'tanker', 'fire']);
-const artVehicle = (b: Loose) => ART_VEHICLES.has(b.kind) && artOn();
+let inGarage = false; // the garage's models stay drawn, whatever the last level played
+const artOn = () => !inGarage && !!(state && state.lv.art) && artReady();
+const ART_VEHICLES = new Set(['car', 'taxi', 'bus', 'tanker', 'fire', 'police', 'ambulance', 'truck', 'moto', 'trailer', 'sport', 'van', 'tractor']);
+/** The name of the picture a vehicle has, the player's by its model. */
+const artName = (b: Loose): string => { const k = b.kind === 'player' ? MODELS[b.model || 'sport'].draw : b.kind; return k === 'player' ? 'sport' : k; };
+const artVehicle = (b: Loose) => !b.wide && ART_VEHICLES.has(artName(b)) && artOn(); // the oversize convoy stays drawn
+/** The vehicles whose white paint takes a colour; the baker's trucks in the traffic all have the same blue cab. */
+const artPaint = (b: Loose, name: string): string | null => name === 'truck' ? (b.kind === 'player' ? b.color : '#3b5bdb') : ['car', 'sport', 'van', 'tractor'].includes(name) ? b.color : null;
+/** Where a picture's lamps are, as shares of its length and width: brake lights (from the middle, each side), the light bar and its width. */
+const ART_BRAKES: Record<string, [number, number]> = { car: [-0.46, 0.31], taxi: [-0.46, 0.31], police: [-0.46, 0.36], sport: [-0.46, 0.36], van: [-0.48, 0.33], ambulance: [-0.48, 0.33] };
+const ART_SIREN: Record<string, [number, number]> = { fire: [0.327, 0.7], police: [-0.034, 0.68], ambulance: [0.103, 0.82] };
+/** A scooter's rider from above, over its picture: the jacket with its arms to the handlebars, the helmet. */
+function artRider(b: Loose) {
+  ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(W / (b.hl * 2 + SPRITE_PAD * 2), W / (b.hl * 2 + SPRITE_PAD * 2)); ctx.lineCap = 'round';
+  const jacket = b.rider || '#2f80ff';
+  for (const [c, w] of [['#1d1a26', 3.6], [jacket, 2.5]] as [string, number][]) { ctx.strokeStyle = c; ctx.lineWidth = w; for (const sd of [1, -1]) { ctx.beginPath(); ctx.moveTo(-5, sd * 4); ctx.lineTo(-0.5, sd * 5.4); ctx.lineTo(4, sd * 4.8); ctx.stroke(); } }
+  const oval = (u: number, v: number, ru: number, rv: number, c: string) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(u, v, ru, rv, 0, 0, Math.PI * 2); ctx.fill(); };
+  oval(-5, 0, 4, 5.9, '#1d1a26'); oval(-5, 0, 3.4, 5.3, jacket); oval(-5.6, -1.4, 1.8, 2.6, 'rgba(255,255,255,0.22)');
+  oval(-3.4, 0, 3.7, 3.5, '#1d1a26'); oval(-3.4, 0, 3.1, 2.9, '#e9ecef'); oval(-1.6, 0, 1.1, 2.1, '#22305a'); oval(-4.4, -1, 1.1, 0.9, '#ffffff');
+  ctx.restore();
+}
+/** The garage's gear over the player's painted vehicle, in the frame drawVehicle set (u forward, v across, in world units). */
+function drawArtGear(b: Loose, under: boolean) {
+  const g = b.gear, L = b.hl * 2, Wd = b.hw * 2, name = artName(b);
+  if (under) { // what comes out from under the body
+    if (g.bullbar) ctx.drawImage(ART['gear-bullbar'], L / 2 - 8 - Math.min(L * 0.32, 18) * [0, 0.1, 0.27, 0.4, 0.45][wearStage(Math.min(1, b.dmg / b.value))], -Wd * 0.46, 14, Wd * 0.92);
+    if (g.armor) for (const sd of [1, -1]) ctx.drawImage(ART['gear-armor'], -L * 0.36, sd * (Wd / 2 + 0.4) - 3.5, L * 0.74, 7);
+    return;
+  }
+  if (g.dynamite && !(state && state.dynUsed && b === state.player)) ctx.drawImage(ART['gear-dynamite'], -L * (name === 'tractor' ? 0.4 : 0.34) - 7, -5.5, 15, 11);
+  if (g.rocket) { // the launcher, and in front of it the rockets left
+    const im = ART['gear-rocket'], cut = 0.46, x = (name === 'sport' ? -3 : name === 'truck' || name === 'tractor' ? L * 0.2 : 0) - 10, left = state && b === state.player ? state.rocketsLeft : 2;
+    ctx.drawImage(im, 0, 0, im.width * cut, im.height, x, -5.75, 21 * cut, 11.5);
+    for (let i = 0; i < Math.min(2, left); i++) ctx.drawImage(im, im.width * cut, im.height * i / 2, im.width * (1 - cut), im.height / 2, x + 21 * cut, -5.75 + 5.75 * i, 21 * (1 - cut), 5.75);
+  }
+}
 /** Bends the picture in the sprite's canvas out of shape, by thin slices across the vehicle: the end that took the blow (the one
  * vehicleDamage crumples) pushed in and knocked sideways, the other end from stage 2, a flank caved in from stage 3. */
 function bendPicture(b: Loose, stage: number, L: number, Wd: number) {
@@ -3830,29 +3884,35 @@ function drawArtVehicle(b: Loose, stage: number) {
   const L = b.hl * 2, Wd = b.hw * 2, h = b.height * 0.6; // h: the height drawVehicle copies the sprite at, so the lamps lie on it
   const fill = (color: string, alpha: number) => { ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; };
   ctx.imageSmoothingQuality = 'high';
-  if (b.kind === 'car') { // the paint first: white times the colour; then the rest of the car under it
-    ctx.drawImage(ART['car-paint'], 0, 0, W, H);
-    ctx.globalCompositeOperation = 'multiply'; fill(b.color, 1);
-    ctx.globalCompositeOperation = 'destination-in'; ctx.drawImage(ART['car-paint'], 0, 0, W, H);
+  const name = artName(b), color = artPaint(b, name);
+  if (color) { // the paint first: white times the colour; then the rest of the vehicle under it
+    const paint = ART[(name + '-paint') as ArtName]; ctx.drawImage(paint, 0, 0, W, H);
+    ctx.globalCompositeOperation = 'multiply';
+    if (name === 'sport') { const y = (v: number) => H / 2 + v * W / (L + SPRITE_PAD * 2); ctx.fillStyle = color; for (const [v0, v1] of [[-Wd, -3.9], [-1.3, 1.3], [3.9, Wd]]) ctx.fillRect(0, y(v0), W, y(v1) - y(v0)); } // two racing stripes stay white
+    else fill(color, 1);
+    ctx.globalCompositeOperation = 'destination-in'; ctx.drawImage(paint, 0, 0, W, H);
     ctx.globalCompositeOperation = 'destination-over';
   }
-  ctx.drawImage(ART[b.kind as ArtName], 0, 0, W, H);
+  ctx.drawImage(ART[name as ArtName], 0, 0, W, H);
   ctx.globalCompositeOperation = 'source-over';
-  if (stage) bendPicture(b, stage, L, Wd);
+  const moto = name === 'moto'; // never crumpled: someone rides it
+  if (moto) artRider(b);
+  if (stage && !moto) bendPicture(b, stage, L, Wd);
   ctx.globalCompositeOperation = 'source-atop'; // from here on, only over the vehicle itself
   if (stage) fill('#2a2230', Math.min(3, stage) * 0.12);
-  vehicleDamage(b, Math.min(3, stage) / 4, L, Wd);
+  if (!moto) vehicleDamage(b, Math.min(3, stage) / 4, L, Wd);
   if (stage >= 4) fill('#1c181b', 0.55); // a wreck: the worst damage, burnt
   if (b.crushed) treadMarks(b, L, Wd);
   ctx.globalCompositeOperation = 'source-over';
-  if (b.kind === 'car' || b.kind === 'taxi') for (const sd of [1, -1]) SPRITE_REC!.push({ t: 'brake', ox: -L * 0.46, oy: sd * Wd * 0.31, len: 3, wid: 5, h });
-  if (b.kind === 'fire') SPRITE_REC!.push({ t: 'siren', ox: L * 0.327, wid: Wd * 0.7, h: h - 3.1 });
+  const bl = ART_BRAKES[name], bar = ART_SIREN[name];
+  if (bl) for (const sd of [1, -1]) SPRITE_REC!.push({ t: 'brake', ox: L * bl[0], oy: sd * Wd * bl[1], len: 3, wid: 5, h });
+  if (bar) SPRITE_REC!.push({ t: 'siren', ox: L * bar[0], wid: Wd * bar[1], h: h - 3.1 });
 }
 /** The sprite for b's look at a wear stage (0 to 3, 4 a wreck), drawn the first time it is asked for. */
 function vehicleSprite(b: Loose, stage: number) {
   const S = Math.min(3, Math.max(1.5, Math.ceil(baseR * 1.6 * 2) / 2)); // pixels a world unit: sharp up close, capped for a phone's memory
   if (S !== spriteScale) { SPRITES.clear(); spriteScale = S; }
-  const key = country + '|' + b.kind + '|' + b.color + '|' + (b.kind === 'car' && (country === 'jp' || country === 'us' || country === 'br') ? b.id % 6 : b.id % 2) + '|' + (b.crushed ? 'c' : '') + (b.look ?? '') + '|' + (b.rider || '') + '|' + (b.stripe || '') + '|' + (b.wide ? 1 : 0) + '|' + stage + (artVehicle(b) ? '|art' : '');
+  const key = country + '|' + b.kind + '|' + b.color + '|' + (b.kind === 'car' && (country === 'jp' || country === 'us' || country === 'br') ? b.id % 6 : b.id % 2) + '|' + (b.crushed ? 'c' : '') + (b.look ?? '') + '|' + (b.rider || '') + '|' + (b.stripe || '') + '|' + (b.wide ? 1 : 0) + '|' + stage + (artVehicle(b) ? '|art' + artName(b) + (b.kind === 'player' ? '*' : '') : '');
   let sp = SPRITES.get(key); if (sp) return sp;
   if (SPRITES.size >= SPRITE_MAX) SPRITES.clear();
   const cw = Math.ceil((b.hl * 2 + SPRITE_PAD * 2) * S), ch = Math.ceil((b.hw * 2 + SPRITE_PAD * 2) * S);
@@ -3869,11 +3929,16 @@ function vehicleSprite(b: Loose, stage: number) {
 }
 /** Draws a vehicle: a copy of its sprite, or shape by shape for the ones a sprite cannot hold. */
 function drawVehicle(b: Loose) {
-  if (b.kind === 'player' || b.gear || (b.fuse > 0 && !artVehicle(b))) return drawVehicleShapes(b);
+  if ((b.kind === 'player' || b.gear || b.fuse > 0) && !artVehicle(b)) return drawVehicleShapes(b);
   const f = Math.min(1, b.dmg / b.value), stage = wearStage(f);
   const sp = vehicleSprite(b, stage), hm = b.z + (b.height || 20) * 0.6, p = P(b.x, b.y, hm);
   const k = cam.zoom * (1 + hm * cam.zoom * tune.persp) / spriteScale, rollK = Math.max(0.25, Math.abs(Math.cos(b.roll)));
-  ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(b.a); ctx.scale(k, k * rollK); ctx.drawImage(sp.cv, -sp.cw / 2, -sp.ch / 2); ctx.restore();
+  ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(b.a); ctx.scale(k, k * rollK);
+  const gear = b.kind === 'player' && b.gear, g = spriteScale;
+  if (gear) { ctx.scale(g, g); drawArtGear(b, true); ctx.scale(1 / g, 1 / g); }
+  ctx.drawImage(sp.cv, -sp.cw / 2, -sp.ch / 2);
+  if (gear) { ctx.scale(g, g); drawArtGear(b, false); }
+  ctx.restore();
   for (const r of sp.live) {
     if (r.t === 'siren') sirenLamps(b, r.ox, r.wid * rollK, r.h);
     else if (b.braking) flat(b, r.ox, r.oy * rollK, r.len, r.wid * rollK, b.z + r.h, '#ff1e1e');
@@ -4267,7 +4332,7 @@ function drawBuilding(S: Loose) {
   const base = cam.zoom >= FINE_ZOOM ? 9 : 0; // close up, a darker plinth at street level (its top is under the building)
   if (base) prism(pts, 0, base, null, shade(col, 0.72));
   const stage = S.shop ? shopStage(S) : 0;
-  let r = prism(pts, base, top, S.ruined ? col : null, col, S.ruined ? false : stage ? { stage, seed: hash01(S.x, S.y, 33) * 1000 } : true); // the cornice's top covers this one's
+  let r = prism(pts, base, top, S.ruined ? col : null, col, S.ruined ? false : stage ? { stage, seed: hash01(S.x, S.y, 33) * 1000 } : artOn() && !NIGHT ? { art: Math.floor(hash01(S.x, S.y, 34) * 4) } : true); // the cornice's top covers this one's
   if (!S.ruined) { // the cornice: a lighter band that juts out a little, the parapet's rim on top
     r = prism(box4(S.x - S.hl - 2.5, S.y - S.hw - 2.5, S.x + S.hl + 2.5, S.y + S.hw + 2.5), top, S.h, shade(col, 1.2), shade(col, 1.1));
   }
@@ -4485,6 +4550,14 @@ function drawGround() {
     const hw = W / 2 / cam.zoom, hh = H / 2 / cam.zoom, l = camDraw.x - hw, r = camDraw.x + hw, t = camDraw.y - hh, b = camDraw.y + hh;
     artFill(ctx, 'asphalt', 380, l, Math.max(t, -rh), r, Math.min(b, rh));
     artFill(ctx, 'asphalt', 380, Math.max(l, -APPROACH_HALF), Math.max(t, rh), Math.min(r, APPROACH_HALF), Math.min(b, south + lv.approach + 299));
+    // the pavement's slabs, a row along each kerb (one slab is the pavement's width), counted from the kerb
+    const slabs = (x: number, y: number, x0: number, y0: number, x1: number, y1: number) => { if (x1 <= x0 || y1 <= y0) return; ctx.save(); ctx.translate(x, y); artFill(ctx, 'pavement', SIDEWALK * 3, x0 - x, y0 - y, x1 - x, y1 - y); ctx.restore(); };
+    slabs(0, -rh - SIDEWALK, l, Math.max(t, -rh - SIDEWALK), r, Math.min(b, -rh));
+    for (const sd of [-1, 1]) { // each side of the street, and up the street
+      const x = sd < 0 ? -APPROACH_HALF - SIDEWALK : APPROACH_HALF;
+      slabs(0, rh, sd < 0 ? l : Math.max(l, APPROACH_HALF), Math.max(t, rh), sd < 0 ? Math.min(r, -APPROACH_HALF) : r, Math.min(b, rh + SIDEWALK));
+      slabs(x, rh + SIDEWALK, Math.max(l, x), Math.max(t, rh + SIDEWALK), Math.min(r, x + SIDEWALK), Math.min(b, south + lv.approach + 299));
+    }
   }
   // curbs
   ctx.fillStyle = '#f8f0d8';
@@ -5115,9 +5188,9 @@ function drawModelAt(id: Loose, sx: Loose, sy: Loose, fitW: Loose) {
   const saveCam = { x: cam.x, y: cam.y, zoom: cam.zoom }, saveDraw = { x: camDraw.x, y: camDraw.y }, saveVP = VP;
   const bodies = mkPlayerBodies(id, 0, 0, 0), total = bodies.reduce((a: Loose, b: Loose) => a + b.hl * 2, 0) + 4;
   const zoom = Math.min(1.1, fitW / total), shift = bodies.length > 1 ? (bodies[1].hl) : 0;
-  cam.zoom = zoom; camDraw.x = -(sx - W / 2) / zoom - shift; camDraw.y = -(sy - H / 2) / zoom; VP = [sx, sy - 160];
+  inGarage = true; cam.zoom = zoom; camDraw.x = -(sx - W / 2) / zoom - shift; camDraw.y = -(sy - H / 2) / zoom; VP = [sx, sy - 160];
   for (const b of bodies.slice().reverse()) { const gg = up.gear[id] || {}; b.gear = { bullbar: gg.bullbar, armor: gg.armor, dynamite: gg.dynamite, rocket: gg.rocket }; drawVehicle(b); }
-  cam.x = saveCam.x; cam.y = saveCam.y; cam.zoom = saveCam.zoom; camDraw.x = saveDraw.x; camDraw.y = saveDraw.y; VP = saveVP;
+  inGarage = false; cam.x = saveCam.x; cam.y = saveCam.y; cam.zoom = saveCam.zoom; camDraw.x = saveDraw.x; camDraw.y = saveDraw.y; VP = saveVP;
 }
 
 let wheelPos = 0, titleMsg = '', titleMsgT = 0, setSel = 0, bootT = 0;

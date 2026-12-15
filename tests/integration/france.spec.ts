@@ -141,7 +141,7 @@ test('level 4 is painted: each picture replaces its drawn vehicle at every damag
   const r = await page.evaluate(() => {
     const g = window.game!, st = g.state as any, cam = g.cam as any, cv = document.getElementById('game') as HTMLCanvasElement, c = cv.getContext('2d')!;
     const some = (kind: string) => st.bodies.find((b: any) => b.ai && b.kind === kind);
-    const kinds = ['car', 'taxi', 'bus', 'tanker', 'fire'], models = kinds.map(some);
+    const kinds = ['car', 'taxi', 'bus', 'tanker', 'fire', 'police', 'ambulance', 'truck', 'moto', 'player'], models = kinds.map(k => k === 'player' ? { ...st.player, gear: { bullbar: 1, armor: 1, dynamite: 1, rocket: 1 } } : some(k));
     const shot = (b: any, f: number, art: boolean) => {
       st.lv.art = art; st.shake = 0; st.bodies = [{ ...b, x: 0, y: 0, a: 0, z: 0, roll: 0, color: '#e02020', dmg: b.value * f, fuse: b.kind === 'tanker' ? 0.1 : 0 }];
       cam.x = 0; cam.y = 0; cam.zoom = 2; g.step(0, true);

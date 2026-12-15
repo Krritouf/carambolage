@@ -6,8 +6,11 @@ from PIL import Image, ImageFilter
 
 SRC, OUT = Path('../assets/midjourney'), Path('assets/art')
 PX, PAD = 4, 6  # pixels a world unit; room round the body, SPRITE_PAD in main.ts
-VEHICLES = {'car': (42, 21), 'taxi': (43, 21), 'bus': (112, 30), 'tanker': (96, 28), 'fire': (104, 30)}
-ITEMS = ['tank', 'ac', 'solar', 'garden', 'skylight', 'chimney']  # the sheet, left to right, top to bottom
+VEHICLES = {'car': (42, 21), 'taxi': (43, 21), 'bus': (112, 30), 'tanker': (96, 28), 'fire': (104, 30),
+            'sport': (46, 23), 'van': (54, 26), 'tractor': (50, 30), 'trailer': (112, 30), 'police': (44, 21), 'ambulance': (56, 25), 'truck': (92, 30), 'moto': (30, 12)}
+PAINT = {'car': 0, 'sport': 0, 'van': 0, 'tractor': 0.5, 'truck': 0.7}  # white vehicles the game tints: from what share of the length on (the cab alone)
+ITEMS = ['tank', 'ac', 'solar', 'garden', 'skylight', 'chimney']  # the sheets, left to right, top to bottom
+GEAR, WINDOWS = ['bullbar', 'armor', 'dynamite', 'rocket'], ['shutters', 'balcony', 'wide', 'flowers']
 
 
 def cut_out(name):
@@ -37,6 +40,8 @@ def vehicle(name, length, width):
     mid = [np.where(solid[:, x])[0] for x in range(x0 + (x1 - x0) // 10, x1 - (x1 - x0) // 10)]
     y0, y1 = np.median([m[0] for m in mid]), np.median([m[-1] + 1 for m in mid])
     kx, ky = (x1 - x0) / length, (y1 - y0) / width
+    if name == 'moto':  # as drawn: its handlebars and mirrors stand out of its box
+        ky = kx; y0, y1 = (y0 + y1 - width * ky) / 2, (y0 + y1 + width * ky) / 2
     print(f'{name}: body {x1 - x0} x {y1 - y0:.0f}, stretched x{kx / ky:.2f} across')
     box = (x0 - PAD * kx, y0 - PAD * ky, x1 + PAD * kx, y1 + PAD * ky)
     big = Image.new('RGBA', (im.width * 2, im.height * 2)); big.paste(im, (im.width // 2, im.height // 2))
@@ -46,12 +51,33 @@ def vehicle(name, length, width):
     return out
 
 
-def paint_of(car):
+def paint_of(car, start):
     """The car's white paint alone (the grey pixels: not the glass, not the lamps), for the game to tint."""
     p = np.asarray(car).astype(float); hi, lo = p[..., :3].max(-1), p[..., :3].min(-1)
     sat = (hi - lo) / np.maximum(hi, 1)
     p[..., 3] *= np.clip((0.3 - sat) / 0.12, 0, 1)
+    p[:, :int(p.shape[1] * start), 3] = 0
     return Image.fromarray(p.astype('uint8'), 'RGBA')
+
+
+def runs(filled, gap):
+    """The stretches of filled lines, those less than gap apart taken as one."""
+    out = []
+    for i in np.where(filled)[0]:
+        if out and i - out[-1][1] < gap: out[-1][1] = i + 1
+        else: out.append([i, i + 1])
+    return [r for r in out if r[1] - r[0] > 30]
+
+
+def split(sheet_name, names, prefix, size):
+    """A sheet's objects, each to its own picture, wherever they stand on it."""
+    sheet = cut_out(sheet_name); solid = np.asarray(sheet)[..., 3] > 40; found = []
+    for top, bottom in runs(solid.any(1), 12):
+        found += [(left, top, right, bottom) for left, right in runs(solid[top:bottom].any(0), 12)]
+    assert len(found) == len(names), f'{sheet_name}: {len(found)} objects for {len(names)} names'
+    for name, box in zip(names, found):
+        one = sheet.crop(box); one = one.crop(one.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
+        one.thumbnail((size, size), Image.LANCZOS); save(one, prefix + name)
 
 
 def items():
@@ -67,6 +93,9 @@ def items():
 
 
 def textures():
+    # the pavement, brought to the game's beige so that it meets what is drawn round it
+    p = np.asarray(Image.open(SRC / 'pavement.png').convert('RGB').resize((256, 256), Image.LANCZOS)).astype(float)
+    save(Image.fromarray(np.clip(p * np.array([0xe9, 0xd8, 0xa6]) / p.mean((0, 1)), 0, 255).astype('uint8')), 'pavement')
     im = Image.open(SRC / 'asphalte.png').convert('RGB').resize((512, 512), Image.LANCZOS); save(im, 'asphalt')
     # the roof's grain and seams alone, as darker and lighter over nothing: laid over a roof of any colour
     v = np.asarray(Image.open(SRC / 'roof.png').convert('L').resize((256, 256), Image.LANCZOS)).astype(float)
@@ -79,5 +108,6 @@ def textures():
 
 OUT.mkdir(exist_ok=True)
 cut = {k: vehicle(k, *size) for k, size in VEHICLES.items()}
-save(paint_of(cut['car']), 'car-paint')
+for k, start in PAINT.items(): save(paint_of(cut[k], start), k + '-paint')
+split('gear.png', GEAR, 'gear-', 110); split('windows.png', WINDOWS, 'window-', 96)
 items(); textures()

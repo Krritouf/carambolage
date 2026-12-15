@@ -13,10 +13,52 @@ import solarUrl from '../assets/art/roof-solar.webp';
 import tankUrl from '../assets/art/roof-tank.webp';
 import tankerUrl from '../assets/art/tanker.webp';
 import taxiUrl from '../assets/art/taxi.webp';
+import ambulanceUrl from '../assets/art/ambulance.webp';
+import motoUrl from '../assets/art/moto.webp';
+import pavementUrl from '../assets/art/pavement.webp';
+import policeUrl from '../assets/art/police.webp';
+import sportUrl from '../assets/art/sport.webp';
+import sportPaintUrl from '../assets/art/sport-paint.webp';
+import tractorUrl from '../assets/art/tractor.webp';
+import tractorPaintUrl from '../assets/art/tractor-paint.webp';
+import trailerUrl from '../assets/art/trailer.webp';
+import truckUrl from '../assets/art/truck.webp';
+import truckPaintUrl from '../assets/art/truck-paint.webp';
+import vanUrl from '../assets/art/van.webp';
+import vanPaintUrl from '../assets/art/van-paint.webp';
+import gearBullbarUrl from '../assets/art/gear-bullbar.webp';
+import gearArmorUrl from '../assets/art/gear-armor.webp';
+import gearDynamiteUrl from '../assets/art/gear-dynamite.webp';
+import gearRocketUrl from '../assets/art/gear-rocket.webp';
+import windowShuttersUrl from '../assets/art/window-shutters.webp';
+import windowBalconyUrl from '../assets/art/window-balcony.webp';
+import windowWideUrl from '../assets/art/window-wide.webp';
+import windowFlowersUrl from '../assets/art/window-flowers.webp';
 
 const URLS = {
   car: carUrl, 'car-paint': carPaintUrl, taxi: taxiUrl, bus: busUrl, tanker: tankerUrl, fire: fireUrl, asphalt: asphaltUrl, roof: roofUrl,
   'roof-tank': tankUrl, 'roof-ac': acUrl, 'roof-solar': solarUrl, 'roof-garden': gardenUrl, 'roof-skylight': skylightUrl, 'roof-chimney': chimneyUrl,
+  ambulance: ambulanceUrl,
+  moto: motoUrl,
+  pavement: pavementUrl,
+  police: policeUrl,
+  sport: sportUrl,
+  'sport-paint': sportPaintUrl,
+  tractor: tractorUrl,
+  'tractor-paint': tractorPaintUrl,
+  trailer: trailerUrl,
+  truck: truckUrl,
+  'truck-paint': truckPaintUrl,
+  van: vanUrl,
+  'van-paint': vanPaintUrl,
+  'gear-bullbar': gearBullbarUrl,
+  'gear-armor': gearArmorUrl,
+  'gear-dynamite': gearDynamiteUrl,
+  'gear-rocket': gearRocketUrl,
+  'window-shutters': windowShuttersUrl,
+  'window-balcony': windowBalconyUrl,
+  'window-wide': windowWideUrl,
+  'window-flowers': windowFlowersUrl,
 };
 /** A picture's name. */
 export type ArtName = keyof typeof URLS;

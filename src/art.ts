@@ -178,6 +178,40 @@ import usFloatStarUrl from '../assets/art/us-float-star.webp';
 import usFloatCakeUrl from '../assets/art/us-float-cake.webp';
 import usFloatRocketUrl from '../assets/art/us-float-rocket.webp';
 import usFloatBalloonUrl from '../assets/art/us-float-balloon.webp';
+import jpLanternRedUrl from '../assets/art/jp-lantern-red.webp';
+import jpLanternWhiteUrl from '../assets/art/jp-lantern-white.webp';
+import brMinibusUrl from '../assets/art/br-minibus.webp';
+import brMinibusPaintUrl from '../assets/art/br-minibus-paint.webp';
+import brVanUrl from '../assets/art/br-van.webp';
+import brVanPaintUrl from '../assets/art/br-van-paint.webp';
+import brHatchUrl from '../assets/art/br-hatch.webp';
+import brHatchPaintUrl from '../assets/art/br-hatch-paint.webp';
+import brTaxiUrl from '../assets/art/br-taxi.webp';
+import brPoliceUrl from '../assets/art/br-police.webp';
+import brMotoUrl from '../assets/art/br-moto.webp';
+import brBusUrl from '../assets/art/br-bus.webp';
+import brTruckUrl from '../assets/art/br-truck.webp';
+import brTruckPaintUrl from '../assets/art/br-truck-paint.webp';
+import brPylonUrl from '../assets/art/br-pylon.webp';
+import brCabinUrl from '../assets/art/br-cabin.webp';
+import brCarnavalUrl from '../assets/art/br-carnaval.webp';
+import brFeatherUrl from '../assets/art/br-feather.webp';
+import brSunUrl from '../assets/art/br-sun.webp';
+import brFloatFeathersUrl from '../assets/art/br-float-feathers.webp';
+import brFloatMaskUrl from '../assets/art/br-float-mask.webp';
+import brFloatSunUrl from '../assets/art/br-float-sun.webp';
+import brFloatPineappleUrl from '../assets/art/br-float-pineapple.webp';
+import iconJusUrl from '../assets/art/icon-jus.webp';
+import iconTongsUrl from '../assets/art/icon-tongs.webp';
+import iconCarnavalUrl from '../assets/art/icon-carnaval.webp';
+import brWindowColonialUrl from '../assets/art/br-window-colonial.webp';
+import brWindowPlantsUrl from '../assets/art/br-window-plants.webp';
+import brWindowBeachUrl from '../assets/art/br-window-beach.webp';
+import brWindowStripesUrl from '../assets/art/br-window-stripes.webp';
+import brWindowColonialLitUrl from '../assets/art/br-window-colonial-lit.webp';
+import brWindowPlantsLitUrl from '../assets/art/br-window-plants-lit.webp';
+import brWindowBeachLitUrl from '../assets/art/br-window-beach-lit.webp';
+import brWindowStripesLitUrl from '../assets/art/br-window-stripes-lit.webp';
 
 const URLS = {
   car: carUrl, 'car-paint': carPaintUrl, taxi: taxiUrl, bus: busUrl, tanker: tankerUrl, fire: fireUrl, asphalt: asphaltUrl, roof: roofUrl,
@@ -326,6 +360,40 @@ const URLS = {
   'us-float-cake': usFloatCakeUrl,
   'us-float-rocket': usFloatRocketUrl,
   'us-float-balloon': usFloatBalloonUrl,
+  'jp-lantern-red': jpLanternRedUrl,
+  'jp-lantern-white': jpLanternWhiteUrl,
+  'br-minibus': brMinibusUrl,
+  'br-minibus-paint': brMinibusPaintUrl,
+  'br-van': brVanUrl,
+  'br-van-paint': brVanPaintUrl,
+  'br-hatch': brHatchUrl,
+  'br-hatch-paint': brHatchPaintUrl,
+  'br-taxi': brTaxiUrl,
+  'br-police': brPoliceUrl,
+  'br-moto': brMotoUrl,
+  'br-bus': brBusUrl,
+  'br-truck': brTruckUrl,
+  'br-truck-paint': brTruckPaintUrl,
+  'br-pylon': brPylonUrl,
+  'br-cabin': brCabinUrl,
+  'br-carnaval': brCarnavalUrl,
+  'br-feather': brFeatherUrl,
+  'br-sun': brSunUrl,
+  'br-float-feathers': brFloatFeathersUrl,
+  'br-float-mask': brFloatMaskUrl,
+  'br-float-sun': brFloatSunUrl,
+  'br-float-pineapple': brFloatPineappleUrl,
+  'icon-jus': iconJusUrl,
+  'icon-tongs': iconTongsUrl,
+  'icon-carnaval': iconCarnavalUrl,
+  'br-window-colonial': brWindowColonialUrl,
+  'br-window-plants': brWindowPlantsUrl,
+  'br-window-beach': brWindowBeachUrl,
+  'br-window-stripes': brWindowStripesUrl,
+  'br-window-colonial-lit': brWindowColonialLitUrl,
+  'br-window-plants-lit': brWindowPlantsLitUrl,
+  'br-window-beach-lit': brWindowBeachLitUrl,
+  'br-window-stripes-lit': brWindowStripesLitUrl,
   ambulance: ambulanceUrl,
   moto: motoUrl,
   pavement: pavementUrl,

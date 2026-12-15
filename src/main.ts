@@ -880,7 +880,7 @@ function startEvent(type: Loose) {
   }
   if (type === 'parade') { // the United States: the floats, slowly, one behind the other
     const br = country === 'br';
-    for (let i = 0; i < tune.parade_floats; i++) put('float', i * tune.parade_gap, 1, (b: Loose) => { b.look = i % 4 + (br ? 4 : 0); b.color = (br ? FLOAT_COLORS_BR : FLOAT_COLORS)[i % 4]; });
+    for (let i = 0; i < tune.parade_floats; i++) put('float', i * tune.parade_gap, 1, (b: Loose) => { b.look = i % 4 + (br ? 4 : 0); b.color = (br ? FLOAT_COLORS_BR : FLOAT_COLORS)[i % 4]; b.mirror = Math.cos(b.a) < 0; }); // mirror: going left, its figure still the right way up
     txt = 'LA PARADE !';
   } else if (type === 'convoy') { put('police', 0, 0.8); put('truck', 105, 0.8, wideLoad); put('truck', 260, 0.8, wideLoad); put('police', 365, 0.8); txt = 'CONVOI EXCEPTIONNEL !'; }
   else if (type === 'chase') { const chase = (b: Loose) => { b.chase = true; };
@@ -892,7 +892,7 @@ function startEvent(type: Loose) {
 }
 function snap(b: Loose): Loose {
   return { kind: b.kind, model: b.model, x: b.x, y: b.y, a: b.a, z: b.z, roll: b.roll, hl: b.hl, hw: b.hw, height: b.height, color: b.color, dmg: b.dmg,
-    value: b.value, id: b.id, look: b.look, crushed: b.crushed, gear: b.gear, rider: b.rider, stripe: b.stripe, fuse: b.fuse, dent: b.dent, loose: b.loose, braking: false, static: false };
+    value: b.value, id: b.id, look: b.look, mirror: b.mirror, crushed: b.crushed, gear: b.gear, rider: b.rider, stripe: b.stripe, fuse: b.fuse, dent: b.dent, loose: b.loose, braking: false, static: false };
 }
 function stepParts(sdt: Loose) {
   const st = state;
@@ -3058,7 +3058,8 @@ function prism(pts: Loose, h0: Loose, h1: Loose, top: Loose, side: Loose, window
 }
 const STRIPS = new Map<string, HTMLCanvasElement>(), WINDOW_ART: ArtName[] = ['window-shutters', 'window-balcony', 'window-wide', 'window-flowers'],
   WINDOW_ART_OF: Loose = { uk: ['uk-window-sash', 'uk-window-bay', 'uk-window-arch', 'uk-window-flowers'], jp: ['jp-window-slide', 'jp-window-lattice', 'jp-window-awning', 'jp-window-balcony'],
-    us: ['us-window-escape', 'us-window-aircon', 'us-window-office', 'us-window-stripes'] }; // a country's own four, else France's
+    us: ['us-window-escape', 'us-window-aircon', 'us-window-office', 'us-window-stripes'],
+    br: ['br-window-colonial', 'br-window-plants', 'br-window-beach', 'br-window-stripes'] }; // a country's own four, else France's
 /** A floor of n painted windows, in the shade of a wall lit to f (prism's): baked once, then stretched over the floor. night: 0 by day,
  * else which of three ways some of them are lit. */
 function windowStrip(n: number, style: number, f: number, night: number): HTMLCanvasElement {
@@ -3406,6 +3407,12 @@ function drawLanterns() {
     }
     for (const l of row.lamps) {
       const p = P(l.x, l.y, l.z), r = 5 * z * (1 + l.z * z * tune.persp);
+      if (artOn()) { // the picture upright; squashed on the road, scorched once burnt
+        const pic: ArtName = l.white ? 'jp-lantern-white' : 'jp-lantern-red';
+        if (!l.fallen) { ctx.drawImage(ART[pic], p[0] - r * 1.15, p[1] - r * 1.3, r * 2.3, r * 2.6); continue; }
+        ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(0.4); ctx.drawImage(tinted(pic, l.burnT > 0 ? '#e8a08c' : '#4a3a3a'), -r * 1.4, -r * 0.8, r * 2.8, r * 1.6); ctx.restore();
+        continue;
+      }
       if (l.fallen) { // squashed on the road, scorched once burnt
         ctx.fillStyle = l.burnT > 0 ? '#c92a2a' : '#3b2a2a'; ctx.beginPath(); ctx.ellipse(p[0], p[1], r * 1.3, r * 0.7, 0.4, 0, Math.PI * 2); ctx.fill();
         continue;
@@ -3547,22 +3554,25 @@ function drawSlope() {
 // a red cabin hanging from it. It stands and falls like a crane; once it lands, the cabin comes off and rolls on down
 // the boulevard (a body of its own, kind cabin), throwing what it meets aside.
 function drawTeleferique(c: Loose) {
-  const Hm = tune.teleferique_height, th = c.theta, cs = Math.cos(th), sn = Math.sin(th);
+  const Hm = tune.teleferique_height, th = c.theta, cs = Math.cos(th), sn = Math.sin(th), art = artOn(), T = art ? Hm * 0.907 : Hm; // T: the pulleys' height, under the top in the picture
   const at = (h: number, ox: number) => [c.x + ox, c.y + c.dir * h * sn, Math.max(0, h * cs)];
   const steel = '#8b96a3', dark = '#4a5563', edge = '#1f2630';
   if (!c.fallen) prism([[c.x - 22, c.y - 22], [c.x + 22, c.y - 22], [c.x + 22, c.y + 22], [c.x - 22, c.y + 22]], 0, 6, '#adb5bd', '#868e96');
   const half = (h: number) => 16 - 10 * h / Hm, n = 12;
+  if (art) linePicture('br-pylon', h => at(h, 0), 0, Hm, 80, 40); else {
   for (const sd of [-1, 1]) beamInk(at(0, sd * half(0)), at(Hm, sd * half(Hm)), 3.4, sd < 0 ? dark : steel, edge);
   for (let i = 0; i < n; i++) { const h0 = Hm * i / n, h1 = Hm * (i + 1) / n; beam(at(h0, -half(h0)), at(h1, half(h1)), 1.6, dark); beam(at(h0, half(h0)), at(h1, -half(h1)), 1.6, dark); }
   beamInk(at(Hm, -34), at(Hm, 34), 5, steel, edge); // the cross arm
   for (const ox of [-30, 30]) { const p = P(...(at(Hm + 2, ox) as [number, number, number])); ctx.fillStyle = '#ffd43b'; ctx.beginPath(); ctx.arc(p[0], p[1], 3 * cam.zoom, 0, Math.PI * 2); ctx.fill(); }
+  }
   if (!c.falling) { // the cable off both ways, the cabin hanging from it
-    for (const ox of [-30, 30]) beam(at(Hm, ox), [c.x + ox * 40, c.y, Hm - 30], 2.2, '#1d1a26');
-    const u = 150, hang = [c.x + u, c.y, Hm - 4];
-    beam(hang, [c.x + u, c.y, Hm - 30], 1.6, '#343a40');
+    for (const ox of [-30, 30]) beam(at(T, ox), [c.x + ox * 40, c.y, T - 30], 2.2, '#1d1a26');
+    const u = 150, hang = [c.x + u, c.y, T - 4];
+    beam(hang, [c.x + u, c.y, T - 30], 1.6, '#343a40');
     const cab = { x: c.x + u, y: c.y, a: 0, z: 0 };
-    prism(rect(cab, 0, 0, 44, 30), Hm - 64, Hm - 30, '#e03131', '#22305a');
-    flat(cab, 0, 0, 40, 26, Hm - 29.9, '#c92a2a'); flat(cab, 0, 0, 8, 8, Hm - 29.8, '#495057');
+    prism(rect(cab, 0, 0, art ? 38 : 44, art ? 24 : 30), T - 64, T - 30, '#e03131', '#22305a');
+    if (art) { flatPicture('br-cabin', cab.x, cab.y, T - 30, 56, 42); flat(cab, 0, -1, 17, 15, T - 29.9, '#495057'); beam(hang, [c.x + u, c.y, T - 29], 2.4, '#1d1a26'); } // the plate hides the broken arm: not broken yet
+    else { flat(cab, 0, 0, 40, 26, T - 29.9, '#c92a2a'); flat(cab, 0, 0, 8, 8, T - 29.8, '#495057'); }
   }
 }
 /** The cabin that came off: red, glass all round, the grip arm on its roof. */
@@ -3714,6 +3724,15 @@ function drawCarnaval(cv: Loose) {
   const L = tune.carnaval_len, Wd = tune.carnaval_width, deck = tune.carnaval_deck, z = cam.zoom, t = cv.t;
   const o = { x: cv.x, y: cv.y, a: 0, z: 0 };
   ctx.globalAlpha = 0.3; poly(rect(o, 0, 0, L, Wd).map((q: Loose) => P(q[0] + 10, q[1] + 12, 0)), '#120b2a'); ctx.globalAlpha = 1; // its shadow
+  if (artOn()) { // its picture, the feathers fanned out behind it and the sun turning over its front
+    prism(rect(o, 0, 0, L - 10, Wd - 10), 0, deck, '#fab005', '#b85c00'); flatPicture('br-carnaval', cv.x, cv.y, deck, L, Wd);
+    for (const i of [0, 8, 1, 7, 2, 6, 3, 5, 4]) {
+      const an = -1.35 + i * 0.3375 + Math.sin(t * 3 + i) * 0.06, p0 = P(cv.x - L * 0.3, cv.y, deck + 20), p1 = P(cv.x - L * 0.3 - Math.cos(an) * 92, cv.y + Math.sin(an) * 92, deck + 50), len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), w = 36 * z;
+      ctx.save(); ctx.translate(p0[0], p0[1]); ctx.rotate(Math.atan2(p0[1] - p1[1], p0[0] - p1[0])); ctx.drawImage(tinted('br-feather', ['#ff5fa2', '#ffd43b', '#2fd08c', '#4dabf7', '#c05be0'][i % 5]), -len, -w / 2, len, w); ctx.restore(); // its quill at the base
+    }
+    prism(rect(o, L * 0.34, 0, 6, 6), deck, deck + 60, '#adb5bd', '#868e96'); flatPicture('br-sun', cv.x + L * 0.34, cv.y, deck + 70, 84, 84, t * 1.5);
+    return;
+  }
   prism(rect(o, 0, 0, L, Wd), 0, deck, '#fab005', '#e67700'); // the skirt, gold
   for (let i = 0; i < 16; i++) for (const sd of [1, -1]) flat(o, -L * 0.47 + i * L * 0.0625, sd * (Wd / 2 - 3), L * 0.03, 5, deck + 0.1, ['#e64980', '#20c997', '#4dabf7', '#ffd43b'][i % 4]); // sequins along its edges
   flat(o, 0, 0, L - 14, Wd - 14, deck + 0.05, '#ae3ec9');
@@ -3738,6 +3757,7 @@ function drawCarnaval(cv: Loose) {
   ctx.fillStyle = '#fff3bf'; ctx.beginPath(); ctx.arc(sun[0] - r * 0.3, sun[1] - r * 0.3, r * 0.35, 0, Math.PI * 2); ctx.fill();
 }
 function carnavalIcon(x: number, y: number, k: number) { // the float from the side: a gold deck, the fan of feathers, the sun
+  if (artIcon('carnaval', x, y, k)) return;
   iconStart(x, y, k);
   const cols = ['#e64980', '#ffd43b', '#20c997', '#4dabf7', '#ae3ec9'];
   cols.forEach((col, i) => { const an = -Math.PI * 0.85 + i * Math.PI * 0.18; ctx.strokeStyle = '#2b2536'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-6, 6); ctx.lineTo(-6 + Math.cos(an) * 22, 6 + Math.sin(an) * 22); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 4.5; ctx.stroke(); });
@@ -4035,18 +4055,21 @@ const SPRITES = new Map<string, Loose>();
 let SPRITE_REC: Loose[] | null = null, spriteScale = 0;
 const SPRITE_PAD = 6, SPRITE_MAX = 300; // world units round the body (wheels, bars); sprites kept before the cache starts again
 /** Whether the country being played has the painted pictures (art.ts) in place of the drawn shapes; a level with "art": false stays drawn. */
-const ART_COUNTRIES = new Set(['fr', 'uk', 'jp', 'us']);
+const ART_COUNTRIES = new Set(['fr', 'uk', 'jp', 'us', 'br']);
 const artOn = () => ART_COUNTRIES.has(country) && !(state && state.lv.art === false) && artReady();
 /** The name of the picture a vehicle has, the player's by its model. */
 const artName = (b: Loose): string => { const k = b.kind === 'player' ? MODELS[b.model || 'sport'].draw : b.wide && b.kind === 'truck' ? 'convoy' : b.kind; return k === 'player' ? 'sport' : k; };
 const artVehicle = (b: Loose) => (artName(b) === 'hay' || artPic(b, artName(b)) in ART) && artOn();
 /** The picture a vehicle's name has in the country being played: its own (uk-taxi), else France's. In the United Kingdom the small car is
  * one car in two of the traffic, and the player's first; in Japan the cars are cubes, kei trucks and saloons,
- * in the United States pickups, SUVs and saloons, and one lorry in two sells ice cream. */
+ * in the United States pickups, SUVs and saloons, and one lorry in two sells ice cream,
+ * in Brazil minibuses, hatchbacks and saloons. */
 function artPic(b: Loose, name: string): ArtName {
   if (country === 'jp' && name === 'car') return (['jp-car', 'jp-kei', 'car'] as ArtName[])[b.id % 3];
   if (country === 'us' && name === 'car') return (['us-pickup', 'us-suv', 'car'] as ArtName[])[b.id % 3];
+  if (country === 'br' && name === 'car') return (['br-minibus', 'br-hatch', 'car'] as ArtName[])[b.id % 3];
   if (country === 'us' && name === 'sport') return 'us-muscle';
+  if (country === 'br' && name === 'float') return (['br-float-feathers', 'br-float-mask', 'br-float-sun', 'br-float-pineapple'] as ArtName[])[(b.look || 0) % 4];
   if (country === 'us' && name === 'float') return (['us-float-star', 'us-float-cake', 'us-float-rocket', 'us-float-balloon'] as ArtName[])[(b.look || 0) % 4];
   if (country === 'us' && name === 'truck' && b.kind !== 'player' && b.id % 2) return 'us-icecream';
   const own = country + '-' + (country === 'uk' && name === 'sport' ? 'car' : name);
@@ -4058,13 +4081,14 @@ const artPaint = (b: Loose, name: string): string | null => name === 'truck' ? (
 const ART_BRAKES: Record<string, [number, number]> = { car: [-0.46, 0.31], taxi: [-0.46, 0.31], police: [-0.46, 0.36], sport: [-0.46, 0.36], van: [-0.48, 0.33], ambulance: [-0.48, 0.33],
   'uk-car': [-0.44, 0.29], 'uk-taxi': [-0.445, 0.25], 'uk-police': [-0.445, 0.3], 'uk-ambulance': [-0.465, 0.32],
   'jp-car': [-0.47, 0.28], 'jp-kei': [-0.475, 0.31], 'jp-taxi': [-0.48, 0.36], 'jp-police': [-0.465, 0.31], 'jp-ambulance': [-0.475, 0.34],
-  'us-pickup': [-0.455, 0.31], 'us-suv': [-0.475, 0.3], 'us-muscle': [-0.475, 0.28], 'us-taxi': [-0.47, 0.28], 'us-police': [-0.465, 0.32], 'us-ambulance': [-0.485, 0.29] };
-const ART_SIREN: Record<string, [number, number]> = { fire: [0.327, 0.7], police: [-0.034, 0.68], ambulance: [0.103, 0.82], 'uk-police': [-0.058, 0.63], 'uk-ambulance': [0.171, 0.84], 'jp-police': [-0.065, 0.62], 'jp-ambulance': [0.13, 0.8], 'us-police': [-0.033, 0.76], 'us-ambulance': [0.139, 0.72] };
-/** A scooter's rider from above, over its picture: the jacket with its arms to the handlebars, the helmet. */
-function artRider(b: Loose) {
+  'us-pickup': [-0.455, 0.31], 'us-suv': [-0.475, 0.3], 'us-muscle': [-0.475, 0.28], 'us-taxi': [-0.47, 0.28], 'us-police': [-0.465, 0.32], 'us-ambulance': [-0.485, 0.29],
+  'br-minibus': [-0.46, 0.26], 'br-van': [-0.46, 0.26], 'br-hatch': [-0.449, 0.315], 'br-taxi': [-0.454, 0.24], 'br-police': [-0.449, 0.275] };
+const ART_SIREN: Record<string, [number, number]> = { fire: [0.327, 0.7], police: [-0.034, 0.68], ambulance: [0.103, 0.82], 'uk-police': [-0.058, 0.63], 'uk-ambulance': [0.171, 0.84], 'jp-police': [-0.065, 0.62], 'jp-ambulance': [0.13, 0.8], 'us-police': [-0.033, 0.76], 'us-ambulance': [0.139, 0.72], 'br-police': [-0.059, 0.52] };
+/** A scooter's rider from above, over its picture: the jacket with its arms to the handlebars, the helmet; u moves them along the seat. A passenger holds no handlebars. */
+function artRider(b: Loose, jacket: string, u = 0, passenger = false) {
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(W / (b.hl * 2 + SPRITE_PAD * 2), W / (b.hl * 2 + SPRITE_PAD * 2)); ctx.lineCap = 'round';
-  const jacket = b.rider || '#2f80ff';
-  for (const [c, w] of [['#1d1a26', 3.6], [jacket, 2.5]] as [string, number][]) { ctx.strokeStyle = c; ctx.lineWidth = w; for (const sd of [1, -1]) { ctx.beginPath(); ctx.moveTo(-5, sd * 4); ctx.lineTo(-0.5, sd * 5.4); ctx.lineTo(4, sd * 4.8); ctx.stroke(); } }
+  ctx.translate(u, 0);
+  if (!passenger) for (const [c, w] of [['#1d1a26', 3.6], [jacket, 2.5]] as [string, number][]) { ctx.strokeStyle = c; ctx.lineWidth = w; for (const sd of [1, -1]) { ctx.beginPath(); ctx.moveTo(-5, sd * 4); ctx.lineTo(-0.5, sd * 5.4); ctx.lineTo(4, sd * 4.8); ctx.stroke(); } }
   const oval = (u: number, v: number, ru: number, rv: number, c: string) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(u, v, ru, rv, 0, 0, Math.PI * 2); ctx.fill(); };
   oval(-5, 0, 4, 5.9, '#1d1a26'); oval(-5, 0, 3.4, 5.3, jacket); oval(-5.6, -1.4, 1.8, 2.6, 'rgba(255,255,255,0.22)');
   oval(-3.4, 0, 3.7, 3.5, '#1d1a26'); oval(-3.4, 0, 3.1, 2.9, '#e9ecef'); oval(-1.6, 0, 1.1, 2.1, '#22305a'); oval(-4.4, -1, 1.1, 0.9, '#ffffff');
@@ -4129,7 +4153,8 @@ function drawArtVehicle(b: Loose, stage: number) {
   else ctx.drawImage(ART[pic], 0, 0, W, H);
   ctx.globalCompositeOperation = 'source-over';
   const whole = name === 'moto' || name === 'hay'; // never crumpled: someone rides the one, the other is straw
-  if (name === 'moto') artRider(b);
+  if (pic === 'br-moto') { artRider(b, b.rider || '#2f80ff', -5, true); artRider(b, '#ff922b', 2); } // the moto-taxi: its driver in an orange vest, a passenger behind
+  else if (name === 'moto') artRider(b, b.rider || '#2f80ff');
   if (stage && !whole) bendPicture(b, stage, L, Wd);
   ctx.globalCompositeOperation = 'source-atop'; // from here on, only over the vehicle itself
   if (stage) fill('#2a2230', Math.min(3, stage) * 0.12);
@@ -4166,7 +4191,7 @@ function drawVehicle(b: Loose) {
   const f = Math.min(1, b.dmg / b.value), stage = wearStage(f);
   const sp = vehicleSprite(b, stage), hm = b.z + (b.height || 20) * 0.6, p = P(b.x, b.y, hm);
   const k = cam.zoom * (1 + hm * cam.zoom * tune.persp) / spriteScale, rollK = Math.max(0.25, Math.abs(Math.cos(b.roll)));
-  ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(b.a); ctx.scale(k, k * rollK);
+  ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(b.a); ctx.scale(k, k * rollK * (b.mirror ? -1 : 1));
   const gear = isMine(b) && b.gear, g = spriteScale;
   if (gear) { ctx.scale(g, g); drawArtGear(b, true); ctx.scale(1 / g, 1 / g); }
   ctx.drawImage(sp.cv, -sp.cw / 2, -sp.ch / 2);

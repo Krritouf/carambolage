@@ -2,18 +2,19 @@
 Run from carambolage/: python tools/brand/midjourney.py (needs Pillow and numpy). Sizes in world units are KINDS' in src/main.ts."""
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 SRC, OUT = Path('../assets/midjourney'), Path('assets/art')
 PX, PAD = 4, 6  # pixels a world unit; room round the body, SPRITE_PAD in main.ts
 VEHICLES = {'car': (42, 21), 'taxi': (43, 21), 'bus': (112, 30), 'tanker': (96, 28), 'fire': (104, 30),
             'sport': (46, 23), 'van': (54, 26), 'tractor': (50, 30), 'trailer': (112, 30), 'police': (44, 21), 'ambulance': (56, 25), 'truck': (92, 30), 'moto': (30, 12), 'farmtractor': (56, 40), 'convoy': (133, 40)}
-SIZES = VEHICLES | {'monster': (60, 40)}  # and the one only the United States have
-FILES = {'farmtractor': 'farm-tractor', 'eiffel': 'effeil', 'mecha-body': 'meca-body'}  # the pictures named otherwise
+SIZES = VEHICLES | {'monster': (60, 40), 'cabin': (44, 30)}  # and the ones a single country has
+FILES = {'farmtractor': 'farm-tractor', 'eiffel': 'effeil', 'mecha-body': 'meca-body', 'br-hatch': 'br-batch', 'br-van': 'br-minibus'}  # the pictures named otherwise
 PAINT = {'car': 0, 'sport': 0, 'van': 0, 'tractor': 0.5, 'truck': 0.7, 'farmtractor': 0}  # white vehicles the game tints: from what share of the length on (the cab alone)
 UK = ['car', 'taxi', 'bus', 'police', 'ambulance', 'truck', 'trailer']  # the United Kingdom's own, uk-*.png, the same sizes
 JP = ['car', 'kei', 'taxi', 'police', 'ambulance', 'bus', 'truck', 'moto']  # Japan's own, jp-*.png; the kei truck is one of its cars
 US = {'pickup': 'car', 'suv': 'car', 'muscle': 'sport', 'taxi': 'taxi', 'police': 'police', 'ambulance': 'ambulance', 'bus': 'bus', 'truck': 'truck', 'icecream': 'truck', 'monster': 'monster'}  # the United States' own, us-*.png, and whose size each has
+BR = {'minibus': 'car', 'van': 'van', 'hatch': 'car', 'taxi': 'taxi', 'police': 'police', 'moto': 'moto', 'bus': 'bus', 'truck': 'truck', 'cabin': 'cabin'}  # Brazil's own, br-*.png; the player's van is its minibus
 ITEMS = ['tank', 'ac', 'solar', 'garden', 'skylight', 'chimney']  # the sheets, left to right, top to bottom
 GEAR, WINDOWS = ['bullbar', 'armor', 'dynamite', 'rocket'], ['shutters', 'balcony', 'wide', 'flowers']
 
@@ -174,13 +175,19 @@ for k, start in PAINT.items(): save(paint_of(cut[k], start), k + '-paint')
 cut |= {'uk-' + k: vehicle('uk-' + k, *VEHICLES[k]) for k in UK}
 cut |= {'jp-' + k: vehicle('jp-' + k, *VEHICLES['car' if k == 'kei' else k]) for k in JP}
 cut |= {'us-' + k: vehicle('us-' + k, *SIZES[like]) for k, like in US.items()}
-for k, start in {'uk-car': 0, 'uk-truck': 0.74, 'jp-car': 0, 'jp-kei': 0.57, 'jp-truck': 0.74, 'us-pickup': 0, 'us-suv': 0, 'us-muscle': 0, 'us-truck': 0.655}.items(): save(paint_of(cut[k], start), k + '-paint')
+cut |= {'br-' + k: vehicle('br-' + k, *SIZES[like]) for k, like in BR.items()}
+for k, start in {'uk-car': 0, 'uk-truck': 0.74, 'jp-car': 0, 'jp-kei': 0.57, 'jp-truck': 0.74, 'us-pickup': 0, 'us-suv': 0, 'us-muscle': 0, 'us-truck': 0.655, 'br-hatch': 0, 'br-truck': 0.7}.items(): save(paint_of(cut[k], start), k + '-paint')
+for k in ('minibus', 'van'):  # the minibus keeps its raised roof white
+    p = np.asarray(paint_of(cut['br-' + k], 0)).copy(); l, w = ((v - 2 * PAD * PX) for v in (p.shape[1], p.shape[0])); m = PAD * PX
+    roof = Image.new('L', (p.shape[1], p.shape[0])); ImageDraw.Draw(roof).rounded_rectangle((m + l * 0.045, m + w * 0.115, m + l * 0.825, m + w * 0.885), w * 0.2, fill=255)
+    p[..., 3][np.asarray(roof) > 0] = 0; save(Image.fromarray(p, 'RGBA'), f'br-{k}-paint')
 whole('eiffel', 960); whole('arc-roof', 400); whole('arc-front', 400); whole('arc-ruin', 480); whole('ruin', 640); whole('ruin-2', 640); split('roof-damage.png', DAMAGE, 'damage-', 200); whole('crane-lattice', 420, turn=True); split('crane-parts.png', CRANE, 'crane-', 120)
-for name, size in (('bigben', 960), ('nessie', 900), ('nessie-flipper', 128), ('nessie-water', 480), ('pagoda', 960), ('mecha-body', 640), ('liberty', 960), ('twister', 480), ('us-loco', 480)): whole(name, size, solid=128)
+for name, size in (('bigben', 960), ('nessie', 900), ('nessie-flipper', 128), ('nessie-water', 480), ('pagoda', 960), ('mecha-body', 640), ('liberty', 960), ('twister', 480), ('us-loco', 480), ('br-pylon', 960), ('br-carnaval', 960)): whole(name, size, solid=128)
 split('meca-parts.png', ['foot', 'hand', 'arm'], 'mecha-', 220); split('jp-icons.png', ['ramen', 'jouets', None], 'icon-', 128)  # None: the robot's helmet, a lifebelt once small: its whole body instead, looking down
 face = Image.open(OUT / 'mecha-body.webp').transpose(Image.Transpose.ROTATE_270); face.thumbnail((128, 128), Image.LANCZOS); save(face, 'icon-mecha')
-split('jp-windows.png', ['slide', 'lattice', 'awning', 'balcony'], 'jp-window-', 96)
+split('jp-lanterns.png', ['red', 'white'], 'jp-lantern-', 96); split('jp-windows.png', ['slide', 'lattice', 'awning', 'balcony'], 'jp-window-', 96)
 split('uk-icons.png', ['pub', 'salon', 'nessie'], 'icon-', 128); split('uk-windows.png', ['sash', 'bay', 'arch', 'flowers'], 'uk-window-', 96)
+floats('br-floats.png', ['feathers', 'mask', 'sun', 'pineapple'], 'br-float-'); split('br-carnaval-parts.png', ['feather', 'sun'], 'br-', 320); split('br-icons.png', ['jus', 'tongs', 'carnaval'], 'icon-', 128); split('br-windows.png', ['colonial', 'plants', 'beach', 'stripes'], 'br-window-', 96)
 floats('us-floats.png', ['star', 'cake', 'rocket', 'balloon'], 'us-float-'); train(); split('us-icons.png', ['diner', 'donuts', 'twister'], 'icon-', 128); split('us-windows.png', ['escape', 'aircon', 'office', 'stripes'], 'us-window-', 96)
 whole('trex', 720); whole('trex-foot', 128)
 split('props.png', PROPS, 'prop-', 160); split('flames.png', '1234', 'flame-', 110); split('smoke.png', '1234', 'smoke-', 110); whole('island', 640)

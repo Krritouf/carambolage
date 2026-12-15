@@ -128,3 +128,52 @@ test('on every Brazilian level the player\'s car can drive up the street onto th
   }
   expect(stuck).toEqual([]);
 });
+
+test('the Brazilian vehicles are drawn painted: the minibus keeps a white roof in its colour, the moto-taxi its passenger\'s', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  await openBrLevel(page, 4); await page.waitForTimeout(400); // the pictures
+  const r = await page.evaluate(() => {
+    const g = window.game!, st = g.state as any, cam = g.cam as any, c = document.querySelector('canvas')!, p = st.player, all = [...st.bodies];
+    p.x = p.px = 900; cam.x = 0; cam.y = 0; cam.zoom = 4;
+    const at = (b: any, u: number, v: number) => { // the colour at a point of the vehicle, shares of its length and width from its middle
+      Object.assign(b, { x: 0, y: 0, px: 0, py: 0, a: 0, pa: 0, vx: 0, vy: 0 }); st.bodies = [b, p]; st.shake = 0; g.step(0, true);
+      const k = cam.zoom * c.width / innerWidth; return [...c.getContext('2d')!.getImageData(Math.round(c.width / 2 + u * b.hl * 2 * k), Math.round(c.height / 2 + v * b.hw * 2 * k), 1, 1).data].slice(0, 3);
+    };
+    const car = all.find((b: any) => b.kind === 'car'), moto = all.find((b: any) => b.kind === 'moto');
+    const bus = { ...car, id: 3, color: '#2f9e44' }, riders = ['#1c7ed6', '#c92a2a'].map(rider => at({ ...moto, rider }, -0.36, 0.28));
+    for (const b of all) if (b !== p) at({ ...b, dmg: b.value * 0.6 }, 0, 0); // every kind, damaged: nothing breaks
+    return { roof: at(bus, 0, 0), side: at(bus, 0, 0.44), riders };
+  });
+  expect(Math.min(...r.roof)).toBeGreaterThan(200); expect(r.side[1]! - r.side[0]!).toBeGreaterThan(50);
+  expect(r.riders[0]![2]! - r.riders[0]![0]!).toBeGreaterThan(50); expect(r.riders[1]![0]! - r.riders[1]![2]!).toBeGreaterThan(50);
+  expect(errors).toEqual([]);
+});
+
+test('Brazil\'s own pieces are drawn painted: the cable car up, down and its cabin loose, the carnival float, the parade', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  await openBrLevel(page, 9, { carnaval: 1 }); await page.waitForTimeout(400); // the pictures
+  const r = await page.evaluate(() => {
+    const g = window.game!, st = g.state as any, cam = g.cam as any, c = document.querySelector('canvas')!;
+    const look = (x: number, y: number) => { st.parts = []; st.floats = []; st.shake = 0; cam.x = x; cam.y = y; cam.zoom = 2; g.step(0, true); const d = c.getContext('2d')!.getImageData(c.width / 2 - 25, c.height / 2 - 25, 50, 50).data, s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) s[j]! += d[i + j]! / (d.length / 4); return s; };
+    const k = st.cranes[0]; look(k.x + 150, k.y);
+    k.falling = true; k.w = 0.3; for (let i = 0; i < 900 && !k.fallen; i++) { st.countdown = 60; g.step(1, i % 10 === 0); }
+    const b = st.bodies.find((b: any) => b.kind === 'cabin'), cabin = look(b.x, b.y);
+    b.dmg = b.value; look(b.x, b.y);
+    g.press('KeyC'); for (let i = 0; i < 900 && !(st.carnaval && st.carnaval.x > -100); i++) { st.countdown = 60; g.step(1, false); }
+    const sun = look(st.carnaval.x + 82, st.carnaval.y);
+    return { fallen: k.fallen, cabin, sun };
+  });
+  expect(r.fallen).toBe(true); expect(r.cabin[0]! - r.cabin[2]!).toBeGreaterThan(40); // red
+  expect(r.sun[0]!).toBeGreaterThan(180); expect(r.sun[0]! - r.sun[2]!).toBeGreaterThan(100); // gold
+  expect(errors).toEqual([]);
+});
+
+test('a parade going left keeps its figures the right way up, going right too', async ({ page }) => {
+  await openBrLevel(page, 7);
+  const ok = await page.evaluate(() => {
+    const g = window.game!, st = g.state as any, floats = () => st.bodies.filter((b: any) => b.kind === 'float');
+    st.lv.events = ['parade']; g.hold('ArrowUp', true); for (let i = 0; i < 1500 && !st.eventDone; i++) g.step(1, false);
+    return floats().length > 0 && floats().every((b: any) => b.mirror === (b.lane.dir < 0));
+  });
+  expect(ok).toBe(true);
+});

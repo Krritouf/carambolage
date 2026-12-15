@@ -37,7 +37,7 @@ const TITLE = 'CARAMBOLAGE';
 const CONTROLS = ['Flèches ou ZQSD : accélérer, freiner, tourner', 'Au premier choc, tu perds le contrôle !',
   'R : rejouer · P : pause · M : son · gadgets du garage : Espace, F, T, C'];
 const TOUCH_CONTROLS = ['Touches GAUCHE / DROITE : tourner (la voiture accélère seule)', 'Au premier choc, tu perds le contrôle !',
-  'Gadgets sous les touches · REJOUER et MENU en bas à droite']; // the title's lines on a phone
+  'Gadgets sous les touches · Après le choc : deux doigts pour zoomer']; // the title's lines on a phone
 const CHEAP = params.get('render') === 'cheap';
 const events: Loose[] = []; // window.game.events
 
@@ -157,9 +157,29 @@ canvas.addEventListener('pointerdown', (e: Loose) => {
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     return;
   }
+  if (e.isPrimary) fingers.clear(); // the first finger down: none of an older touch is left
+  fingers.set(e.pointerId, [x, y]);
+});
+// ---- The camera in the player's hands: once the wheel is lost, and in the replay, two fingers zoom, one finger slides ----
+const fingers = new Map<number, number[]>(); // the fingers on the picture, not on a button
+let hand: Loose = null, autoZoom = 1; // where the player holds the camera (of: the run or the replay it is for); the game's own zoom, to give it back
+const handOf = () => scene === 'replay' ? state.rp : scene === 'play' && state.crashed && !state.player.control ? state : null;
+const inHand = () => !!hand && hand.of === handOf();
+canvas.addEventListener('pointermove', (e: Loose) => {
+  if (!fingers.has(e.pointerId)) return;
+  const spot = () => { const [a, b] = [...fingers.values()]; return b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.max(40, Math.hypot(a[0] - b[0], a[1] - b[1]))] : [a[0], a[1], 1]; };
+  const was = spot(); fingers.set(e.pointerId, toLogical(e)); const now = spot(), of = handOf();
+  if (!of || (fingers.size < 2 && !inHand())) return; // one finger only slides a picture already zoomed
+  const zoom = Math.min(Math.max(autoZoom, tune.pinch_max), cam.zoom * now[2] / was[2]);
+  if (zoom <= autoZoom && now[2] < was[2]) { hand = null; return; } // closed back to the game's own view: it takes over again
+  // the point of the road under the fingers stays under them
+  cam.x += (was[0] - W / 2) / cam.zoom - (now[0] - W / 2) / zoom; cam.y += (was[1] - H / 2) / cam.zoom - (now[1] - H / 2) / zoom; cam.zoom = zoom;
+  clampCam(); cam.y = Math.max(-state.south - 400, Math.min(state.south + state.lv.approach, cam.y));
+  hand = { of };
 });
 let swipe: Loose = null; // the finger that went down: where, and the tap-on-release button under it
 function releaseTouch(e: Loose) {
+  fingers.delete(e.pointerId);
   const c = touchHolds.get(e.pointerId); if (c) { down.delete(c); touchHolds.delete(e.pointerId); }
   if (swipe && swipe.id === e.pointerId && e.type === 'pointerup') {
     const dx = toLogical(e)[0] - swipe.x;
@@ -189,7 +209,7 @@ function button(x: Loose, y: Loose, w: Loose, h: Loose, label: Loose, code: Loos
   if (label) text(label, x + w / 2, y + h / 2 + (opts.icon ? h * 0.32 : 0), opts.size || 24, '#fff', 'center', 'bold', 4);
 }
 const arrowIcon = (dir: Loose) => (cx: Loose, cy: Loose) => poly([[cx + dir * 34, cy - 40], [cx - dir * 30, cy - 4], [cx + dir * 34, cy + 32]], '#fff');
-addEventListener('blur', () => down.clear());
+addEventListener('blur', () => { down.clear(); fingers.clear(); });
 canvas.addEventListener('pointerdown', () => { try { canvas.focus({ preventScroll: true }); } catch (e) { /* ignore */ } });
 const held = (...codes: Loose) => codes.some((c: Loose) => down.has(c));
 
@@ -1407,8 +1427,8 @@ function updatePlay(dt: Loose) {
     tz = Math.max(tune.zoom_min_crash, Math.min(tune.zoom_crash * k, fitZ)); // never closer than what fits the road
   }
   const e = 1 - Math.exp(-(st.phase === 'intro' ? 6 : 4) * dt);
-  cam.x += (tx - cam.x) * e; cam.y += (ty - cam.y) * e; cam.zoom += (tz - cam.zoom) * (1 - Math.exp(-2.5 * dt));
-  clampCam();
+  autoZoom = tz;
+  if (!inHand()) { cam.x += (tx - cam.x) * e; cam.y += (ty - cam.y) * e; cam.zoom += (tz - cam.zoom) * (1 - Math.exp(-2.5 * dt)); clampCam(); }
   engineSound(sp, p.control);
   st.score = Math.round((st.damage + st.bonus) * st.mult);
 }
@@ -5859,7 +5879,8 @@ const scenes: Loose = {
       for (const b of fr[idx].bodies) if ((b.loose || b.kind === 'player') && Math.abs(b.y) < st.south + tune.crash_band_margin) { cx += b.x; n++; } // the boulevard's wrecks only
       if (n) cx /= n; else cx = st.crashX; cy = 0; // centred on the boulevard, like the play
       const e = 1 - Math.exp(-3 * dt);
-      cam.x += (cx - cam.x) * e; cam.y += (cy - cam.y) * e; cam.zoom += (tune.replay_zoom * (TOUCH ? tune.touch_zoom : 1) - cam.zoom) * e; clampCam();
+      autoZoom = tune.replay_zoom * (TOUCH ? tune.touch_zoom : 1);
+      if (!inHand()) { cam.x += (cx - cam.x) * e; cam.y += (cy - cam.y) * e; cam.zoom += (autoZoom - cam.zoom) * e; clampCam(); }
       if (idx >= fr.length - 1) { st.parts = []; st.floats = []; scene = 'results'; }
     },
     draw() {
@@ -5914,8 +5935,10 @@ function drawTouch() {
   if (scene === 'play') withUI(() => {
     // steering: shorter, so the gadgets fit right under the thumbs
     const sy = H * tune.touch_steer_top, sh = H * tune.touch_steer_h;
-    button(16, sy, 190, sh, 'GAUCHE', 'ArrowLeft', { hold: true, icon: arrowIcon(1), size: 20, alpha: 0.7 });
-    button(W - 206, sy, 190, sh, 'DROITE', 'ArrowRight', { hold: true, icon: arrowIcon(-1), size: 20, alpha: 0.7 });
+    if (!handOf()) { // the wheel lost, they leave the picture to the fingers
+      button(16, sy, 190, sh, 'GAUCHE', 'ArrowLeft', { hold: true, icon: arrowIcon(1), size: 20, alpha: 0.7 });
+      button(W - 206, sy, 190, sh, 'DROITE', 'ArrowRight', { hold: true, icon: arrowIcon(-1), size: 20, alpha: 0.7 });
+    }
     // retry and menu: small, bottom right
     button(W - 356, H - 64, 164, 50, 'REJOUER', 'KeyR', { size: 17 });
     button(W - 182, H - 64, 166, 50, 'MENU', 'TouchMenu', { size: 17 });

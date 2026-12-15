@@ -34,7 +34,7 @@ const EN: Record<string, string> = {
     'C: tractors storm in from the left, shove everything aside and spill hay, leaving the buildings alone',
   'Un seul choc. Le plus gros carambolage possible.': 'One crash. The biggest pile-up you can make.',
   'Touches GAUCHE / DROITE : tourner (la voiture accélère seule)': 'LEFT / RIGHT buttons: steer (the car speeds up by itself)',
-  'Gadgets sous les touches · REJOUER et MENU en bas à droite': 'Gadgets under the buttons · RETRY and MENU bottom right',
+  'Gadgets sous les touches · Après le choc : deux doigts pour zoomer': 'Gadgets under the buttons · After the crash: pinch to zoom',
   'Entrée : jouer': 'Enter: play', 'Gauche / Droite ou molette : tourner la roue': 'Left / Right or wheel: turn the wheel',
   'O : réglages': 'O: settings', 'Verrouillé': 'Locked',
   // the countries

@@ -19,6 +19,9 @@ CRANE = ['cab', 'weights', 'hook', 'base']
 
 DAMAGE = ['hole', None, 'rubble', 'crack']  # None: the broken corner, not used (its outer edges are cut straight)
 
+UPGRADES, GADGETS = ['engine', 'bullbar', 'armor', 'clock', 'shield', 'magnet'], ['dynamite', 'rocket', 'trex', 'farmers']
+SHOPS = ['boulangerie', 'boucherie', 'bijouterie', 'banque', 'labo', None]  # None: the fuel pump, for the United States' station
+
 
 def cut_out(name):
     """The picture without its flat magenta or green background: the edge's share of it is taken out of its colours."""
@@ -135,5 +138,7 @@ cut = {k: vehicle(k, *size) for k, size in VEHICLES.items()}
 for k, start in PAINT.items(): save(paint_of(cut[k], start), k + '-paint')
 whole('eiffel', 960); whole('arc-roof', 400); whole('arc-front', 400); whole('arc-ruin', 480); whole('ruin', 640); whole('ruin-2', 640); split('roof-damage.png', DAMAGE, 'damage-', 200); whole('crane-lattice', 420, turn=True); split('crane-parts.png', CRANE, 'crane-', 120)
 whole('trex', 720); whole('trex-foot', 128)
-split('props.png', PROPS, 'prop-', 160); split('gear.png', GEAR, 'gear-', 110); split('windows.png', WINDOWS, 'window-', 96)
+split('props.png', PROPS, 'prop-', 160); split('flames.png', '1234', 'flame-', 110); split('smoke.png', '1234', 'smoke-', 110); whole('island', 640)
+split('upgrade-icons.png', UPGRADES, 'icon-', 128); split('gadget-icons.png', GADGETS, 'icon-', 128); split('shop-icons.png', SHOPS, 'icon-', 128)
+split('gear.png', GEAR, 'gear-', 110); split('windows.png', WINDOWS, 'window-', 96)
 items(); textures()

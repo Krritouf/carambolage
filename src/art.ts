@@ -65,6 +65,30 @@ import ruin2Url from '../assets/art/ruin-2.webp';
 import damageHoleUrl from '../assets/art/damage-hole.webp';
 import damageRubbleUrl from '../assets/art/damage-rubble.webp';
 import damageCrackUrl from '../assets/art/damage-crack.webp';
+import islandUrl from '../assets/art/island.webp';
+import flame1Url from '../assets/art/flame-1.webp';
+import smoke1Url from '../assets/art/smoke-1.webp';
+import flame2Url from '../assets/art/flame-2.webp';
+import smoke2Url from '../assets/art/smoke-2.webp';
+import flame3Url from '../assets/art/flame-3.webp';
+import smoke3Url from '../assets/art/smoke-3.webp';
+import flame4Url from '../assets/art/flame-4.webp';
+import smoke4Url from '../assets/art/smoke-4.webp';
+import iconEngineUrl from '../assets/art/icon-engine.webp';
+import iconBullbarUrl from '../assets/art/icon-bullbar.webp';
+import iconArmorUrl from '../assets/art/icon-armor.webp';
+import iconClockUrl from '../assets/art/icon-clock.webp';
+import iconShieldUrl from '../assets/art/icon-shield.webp';
+import iconMagnetUrl from '../assets/art/icon-magnet.webp';
+import iconDynamiteUrl from '../assets/art/icon-dynamite.webp';
+import iconRocketUrl from '../assets/art/icon-rocket.webp';
+import iconTrexUrl from '../assets/art/icon-trex.webp';
+import iconFarmersUrl from '../assets/art/icon-farmers.webp';
+import iconBoulangerieUrl from '../assets/art/icon-boulangerie.webp';
+import iconBoucherieUrl from '../assets/art/icon-boucherie.webp';
+import iconBijouterieUrl from '../assets/art/icon-bijouterie.webp';
+import iconBanqueUrl from '../assets/art/icon-banque.webp';
+import iconLaboUrl from '../assets/art/icon-labo.webp';
 
 const URLS = {
   car: carUrl, 'car-paint': carPaintUrl, taxi: taxiUrl, bus: busUrl, tanker: tankerUrl, fire: fireUrl, asphalt: asphaltUrl, roof: roofUrl,
@@ -100,6 +124,30 @@ const URLS = {
   'damage-hole': damageHoleUrl,
   'damage-rubble': damageRubbleUrl,
   'damage-crack': damageCrackUrl,
+  island: islandUrl,
+  'flame-1': flame1Url,
+  'smoke-1': smoke1Url,
+  'flame-2': flame2Url,
+  'smoke-2': smoke2Url,
+  'flame-3': flame3Url,
+  'smoke-3': smoke3Url,
+  'flame-4': flame4Url,
+  'smoke-4': smoke4Url,
+  'icon-engine': iconEngineUrl,
+  'icon-bullbar': iconBullbarUrl,
+  'icon-armor': iconArmorUrl,
+  'icon-clock': iconClockUrl,
+  'icon-shield': iconShieldUrl,
+  'icon-magnet': iconMagnetUrl,
+  'icon-dynamite': iconDynamiteUrl,
+  'icon-rocket': iconRocketUrl,
+  'icon-trex': iconTrexUrl,
+  'icon-farmers': iconFarmersUrl,
+  'icon-boulangerie': iconBoulangerieUrl,
+  'icon-boucherie': iconBoucherieUrl,
+  'icon-bijouterie': iconBijouterieUrl,
+  'icon-banque': iconBanqueUrl,
+  'icon-labo': iconLaboUrl,
   ambulance: ambulanceUrl,
   moto: motoUrl,
   pavement: pavementUrl,

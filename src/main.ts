@@ -426,6 +426,7 @@ function drawRoundaboutGround(st: Loose) {
   ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 3; ctx.setLineDash([22, 18]);
   for (let k = 1; k < st.lv.lanes; k++) { ctx.beginPath(); ctx.arc(0, 0, rb.ri + 18 + LW * k, 0, Math.PI * 2); ctx.stroke(); } // between the lanes
   ctx.setLineDash([]);
+  if (artOn()) { const r = rb.ri + 12; ctx.drawImage(ART.island, -r, -r, r * 2, r * 2); return; }
   disc(rb.ri + 12, '#dfe3e8'); disc(rb.ri, '#5a9e4b'); // the island's kerb, its lawn
   ctx.fillStyle = '#e8dcc0'; ctx.fillRect(-rb.ri * 0.75, -5, rb.ri * 1.5, 10); ctx.fillRect(-5, -rb.ri * 0.75, 10, rb.ri * 1.5); // the paths to the Arc
   for (let i = 0; i < 24; i++) { const an = i * Math.PI / 12, r = rb.ri - 10; ctx.fillStyle = i % 2 ? '#ff6b6b' : '#fcc419'; ctx.beginPath(); ctx.arc(Math.cos(an) * r, Math.sin(an) * r, 4, 0, Math.PI * 2); ctx.fill(); } // flowers
@@ -2393,6 +2394,7 @@ function drawFarmers(fm: Loose) {
   } });
 }
 function farmersIcon(x: number, y: number, k: number) { // a green tractor in profile, a big back wheel, a puff from its exhaust
+  if (artIcon('farmers', x, y, k)) return;
   iconStart(x, y, k);
   tint(circ(16, -24, 3.5), 'rgba(120,120,130,0.7)'); tint(circ(21, -28, 2.6), 'rgba(120,120,130,0.5)');
   ink(rr2(11, -22, 3.4, 14, 1), '#495057', 1.6); // the exhaust
@@ -2518,6 +2520,7 @@ function nessieIcon(x: number, y: number, k: number) { // three humps and a horn
   ctx.restore();
 }
 function trexIcon(x: number, y: number, k: number) { // a T-Rex head in profile, jaws open wide, outlined
+  if (artIcon('trex', x, y, k)) return;
   ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
   ctx.lineJoin = 'round';
   ctx.fillStyle = '#8f1d2c'; ctx.beginPath(); ctx.moveTo(-10, 4); ctx.lineTo(24, -2); ctx.lineTo(20, 10); ctx.lineTo(-12, 8); ctx.closePath(); ctx.fill(); // the mouth
@@ -2767,6 +2770,7 @@ function shopIcon(type: string, x: number, y: number, k: number) { // drawn on e
   const rim = SHOPS[type] ? shade(SHOPS[type].color, 0.55) : '#495057';
   tint(circ(1.5, 2, 21), 'rgba(20,14,30,0.3)'); // the sign's shadow
   ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fillStyle = '#fffaf0'; ctx.fill(); ctx.strokeStyle = rim; ctx.lineWidth = 3; ctx.stroke();
+  if (artIcon(type, 0, 0, 1, 30)) { ctx.restore(); return; }
   ctx.scale(0.72, 0.72);
   if (type === 'pub') { // a pint of ale, its foam spilling
     ink(() => { ctx.moveTo(-10, -10); ctx.lineTo(8, -10); ctx.lineTo(7, 15); ctx.lineTo(-9, 15); ctx.closePath(); }, '#e8962e');
@@ -4877,6 +4881,7 @@ function tearPath(g: CanvasRenderingContext2D, x: number, y: number, w: number, 
 function drawParts(top: Loose) {
   const z = cam.zoom, t = (state && state.t) || 0;
   // flames and smoke are gathered first, then drawn a colour at a time: a big fire is many particles
+  const art = artOn(), shape = (q: Loose) => art ? 1 + (q.shape ??= Math.floor(Math.abs(q.x * 7.3 + q.y * 3.1)) % 4) : 0; // which picture, the same all its life; 0: drawn
   const flames: number[][] = [], puffs: number[][][] = [[], [], []];
   for (const q of state.parts) {
     const isTop = q.type === 'smoke' || q.type === 'fire' || q.type === 'flash';
@@ -4891,10 +4896,10 @@ function drawParts(top: Loose) {
       poly([[p[0] + c, p[1] + sn], [p[0] - sn, p[1] + c], [p[0] - c * 0.6, p[1] - sn * 0.6]], q.color);
     } else if (q.type === 'smoke') { // a soft round puff that swells and fades
       const r = (3 + (1 - a) * 7) * z * 2.4, k = (q.x * 7.3 + q.y * 3.1) % 1;
-      puffs[a > 0.66 ? 2 : a > 0.33 ? 1 : 0].push([p[0], p[1], r, k]);
+      puffs[a > 0.66 ? 2 : a > 0.33 ? 1 : 0].push([p[0], p[1], r, shape(q) || (k < 0.5 ? 0 : -1)]);
     } else if (q.type === 'fire') { // a teardrop flame: hot at the core, its tip licking about
       const h = (3 + a * 6) * z * 2.8, w = (1.6 + a * 2.6) * z * 2.4, lean = Math.sin(t * 18 + q.x * 0.7 + q.y) * w * 0.55;
-      flames.push([p[0], p[1], w, h, lean, a]);
+      flames.push([p[0], p[1], w, h, lean, a, shape(q)]);
     } else if (q.type === 'flash') {
       ctx.globalAlpha = a * 0.6; ctx.fillStyle = '#fff3bf';
       ctx.beginPath(); ctx.arc(p[0], p[1], q.size * (1.2 - a * 0.6) * z, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
@@ -4903,7 +4908,7 @@ function drawParts(top: Loose) {
   if (!top) return;
   // the smoke: each puff a copy of a soft cluster, the older ones paler
   for (const list of puffs) for (const [x, y, r, k] of list) {
-    const sp = smokeSprite(k < 0.5 ? 0 : 1), d = r / SMOKE_R;
+    const sp = smokeSprite(k), d = r / SMOKE_R;
     ctx.globalAlpha = list === puffs[0] ? 0.2 : list === puffs[1] ? 0.36 : 0.5;
     ctx.drawImage(sp, x - sp.width / 2 * d, y - sp.height / 2 * d, sp.width * d, sp.height * d);
   }
@@ -4913,8 +4918,8 @@ function drawParts(top: Loose) {
   const glow = flameGlow();
   for (const [x, y, , h] of flames) ctx.drawImage(glow, x - h, y - h * 1.35, h * 2, h * 2);
   ctx.globalCompositeOperation = 'source-over';
-  for (const [x, y, w, h, lean, a] of flames) { // each flame a copy: its heat sets the colours, its lean the frame
-    const sp = flameSprite(a < 0.3 ? 0 : a < 0.4 ? 1 : a < 0.55 ? 2 : 3, Math.max(0, Math.min(4, Math.round(lean / w / 0.55 * 2 + 2))));
+  for (const [x, y, w, h, lean, a, pic] of flames) { // each flame a copy: its heat sets the colours, its lean the frame
+    const sp = flameSprite(a < 0.3 ? 0 : a < 0.4 ? 1 : a < 0.55 ? 2 : 3, Math.max(0, Math.min(4, Math.round(lean / w / 0.55 * 2 + 2))), pic);
     const sx = w / FLAME_R, sy = h / FLAME_H / FLAME_R;
     ctx.drawImage(sp, x - FLAME_X * FLAME_R * sx, y - FLAME_TOP * FLAME_R * sy, sp.width * sx, sp.height * sy);
   }
@@ -4923,11 +4928,17 @@ function drawParts(top: Loose) {
 const FLAME_R = 24, FLAME_H = 2.45, FLAME_X = 1.9, FLAME_TOP = 2.6, SMOKE_R = 32; // pixels a unit; a flame's height for a half width of 1; where its base sits
 const FLAMES: HTMLCanvasElement[] = [], SMOKES: HTMLCanvasElement[] = [];
 let GLOW: HTMLCanvasElement | null = null;
-/** A flame at a heat (0 dying red to 3 white-hot core) leaning one of five ways (0 left, 2 upright, 4 right). */
-function flameSprite(heat: number, leanIdx: number) {
-  const id = heat * 5 + leanIdx; if (FLAMES[id]) return FLAMES[id];
+/** A flame at a heat (0 dying red to 3 white-hot core) leaning one of five ways (0 left, 2 upright, 4 right); pic: the painted flame, 0 for the drawn one. */
+function flameSprite(heat: number, leanIdx: number, pic: number) {
+  const id = (pic * 4 + heat) * 5 + leanIdx; if (FLAMES[id]) return FLAMES[id];
   const cv = document.createElement('canvas'); cv.width = Math.ceil(FLAME_X * 2 * FLAME_R); cv.height = Math.ceil((FLAME_TOP + 0.75) * FLAME_R);
   const g = cv.getContext('2d')!, x = FLAME_X * FLAME_R, y = FLAME_TOP * FLAME_R, w = FLAME_R, h = FLAME_H * FLAME_R, lean = (leanIdx - 2) / 2 * 0.55 * w;
+  if (pic) { // sheared to lean, its base on the ground; redder and darker as it dies
+    const im = ART[('flame-' + pic) as ArtName], wd = w * 2.3, ht = h * 1.05;
+    g.setTransform(1, 0, -lean / ht, 1, x, y + w * 0.5); g.drawImage(im, -wd / 2, -ht, wd, ht);
+    if (heat < 2) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = heat ? 'rgba(190,40,20,0.3)' : 'rgba(140,25,20,0.55)'; g.fillRect(-w * 3, -h * 2, w * 6, h * 3); }
+    return (FLAMES[id] = cv);
+  }
   const layer = (fill: string, k: number) => { g.beginPath(); tearPath(g, x, y, w * k, h * k, lean * k); g.fillStyle = fill; g.fill(); };
   if (heat < 2) layer('#c42a1b', 1); else layer('#ff5a1f', 1); // the outer flame, red as it dies
   if (heat >= 1) layer('#ffa62b', 0.7); // the middle
@@ -4943,17 +4954,18 @@ function flameGlow() {
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   return (GLOW = cv);
 }
-/** A puff of smoke: three soft-edged balls in a cluster, two ways round. Its scale: SMOKE_R pixels for a radius of 1. */
+/** A puff of smoke: three soft-edged balls in a cluster, two ways round (0 and -1), or painted (1 to 4). Its scale: SMOKE_R pixels for a radius of 1. */
 function smokeSprite(v: number) {
-  if (SMOKES[v]) return SMOKES[v];
+  if (SMOKES[v + 1]) return SMOKES[v + 1];
   const cv = document.createElement('canvas'); cv.width = 4 * SMOKE_R; cv.height = 3.4 * SMOKE_R;
   const g = cv.getContext('2d')!, cx = cv.width / 2, cy = cv.height / 2, k = v ? 0.8 : 0.2;
+  if (v > 0) { const im = ART[('smoke-' + v) as ArtName], s = 2.7 * SMOKE_R / Math.max(im.width, im.height); g.drawImage(im, cx - im.width * s / 2, cy - im.height * s / 2, im.width * s, im.height * s); return (SMOKES[v + 1] = cv); }
   for (const [dx, dy, f] of [[0, 0, 1], [-0.55 + k * 0.3, 0.2, 0.7], [0.5, -0.1 - k * 0.3, 0.75]]) {
     const x = cx + dx * SMOKE_R, y = cy + dy * SMOKE_R, r = f * SMOKE_R * 1.15, gr = g.createRadialGradient(x - r * 0.2, y - r * 0.25, 0, x, y, r);
     gr.addColorStop(0, 'rgba(92,86,104,1)'); gr.addColorStop(0.6, 'rgba(74,68,86,0.85)'); gr.addColorStop(1, 'rgba(74,68,86,0)');
     g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
   }
-  return (SMOKES[v] = cv);
+  return (SMOKES[v + 1] = cv);
 }
 /** Puts the player's trailer just after its tractor in the order they are drawn: it rests on it. */
 function trailerOver(list: Loose[]) {
@@ -5134,7 +5146,7 @@ function drawHUD() {
   if (G().twister && country === 'us' && !st.twisterUsed) gearHud.push([twisterIcon, 'C : TORNADE', '#ced4da']);
   if (st.phase !== 'intro' && !TOUCH) gearHud.forEach(([ic, label, c]: Loose, i: Loose) => {
     const y = 130 + i * 44;
-    panel(W - 236, y, 220, 38); ic(W - 206, y + 19, 0.7); text(label, W - 112, y + 19, 15, c, 'center', 'bold');
+    panel(W - 236, y, 220, 38); ic(W - 217, y + 19, 0.6); text(label, W - 108, y + 19, 15, c, 'center', 'bold');
   });
   const wy = 58;
   if (st.controlT > 0) { panel(W / 2 - 130, wy, 260, 38); text('VOLANT : ' + st.controlT.toFixed(1) + ' s', W / 2, wy + 19, 18, '#ffc83d', 'center', 'bold'); }
@@ -5158,8 +5170,14 @@ function ink(trace: () => void, fill: string, lw = 2.2) {
 function tint(trace: () => void, fill: string) { ctx.beginPath(); trace(); ctx.fillStyle = fill; ctx.fill(); }
 const rr2 = (x: number, y: number, w: number, h: number, r: number) => () => { ctx.roundRect(x, y, w, h, r); };
 const circ = (x: number, y: number, r: number) => () => { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); };
+/** The painted icon, in the place of a drawn one; false where the drawn one is to be used. */
+function artIcon(name: string, x: number, y: number, k: number, size = 52) {
+  const im = artOn() && ART[('icon-' + name) as ArtName]; if (!im) return false;
+  const s = size * k / Math.max(im.width, im.height); ctx.drawImage(im, x - im.width * s / 2, y - im.height * s / 2, im.width * s, im.height * s); return true;
+}
 function iconStart(x: number, y: number, k: number) { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; }
 function engIcon(x: Loose, y: Loose, k: Loose) { // an engine block: cylinder head, fins, the red filler cap
+  if (artIcon('engine', x, y, k)) return;
   iconStart(x, y, k);
   ink(rr2(-22, -8, 44, 22, 4), '#9aa3ad');
   tint(rr2(-20, -6, 40, 6, 3), '#c7ced6');
@@ -5171,6 +5189,7 @@ function engIcon(x: Loose, y: Loose, k: Loose) { // an engine block: cylinder he
   ctx.restore();
 }
 function barIcon(x: Loose, y: Loose, k: Loose) { // a black bull bar: two curved hoops, uprights, a chrome glint
+  if (artIcon('bullbar', x, y, k)) return;
   iconStart(x, y, k);
   const hoop = (y0: number) => () => { ctx.moveTo(-24, y0 + 6); ctx.quadraticCurveTo(-24, y0, -16, y0); ctx.lineTo(16, y0); ctx.quadraticCurveTo(24, y0, 24, y0 + 6); };
   ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.beginPath(); hoop(-14)(); ctx.stroke(); ctx.beginPath(); hoop(4)(); ctx.stroke();
@@ -5180,6 +5199,7 @@ function barIcon(x: Loose, y: Loose, k: Loose) { // a black bull bar: two curved
   ctx.restore();
 }
 function armorIcon(x: Loose, y: Loose, k: Loose) { // a riveted steel plate with a dent
+  if (artIcon('armor', x, y, k)) return;
   iconStart(x, y, k);
   const plate = () => { ctx.moveTo(-20, -15); ctx.lineTo(20, -15); ctx.lineTo(26, -8); ctx.lineTo(26, 15); ctx.lineTo(-26, 15); ctx.lineTo(-26, -8); ctx.closePath(); };
   ink(plate, '#7d8790');
@@ -5190,6 +5210,7 @@ function armorIcon(x: Loose, y: Loose, k: Loose) { // a riveted steel plate with
   ctx.restore();
 }
 function rocketIcon(x: Loose, y: Loose, k: Loose) { // a rocket, nose up and right, its flame behind
+  if (artIcon('rocket', x, y, k)) return;
   iconStart(x, y, k); ctx.rotate(-0.6);
   tint(() => { ctx.moveTo(-16, -4); ctx.quadraticCurveTo(-34, 0, -16, 4); ctx.closePath(); }, '#ff922b');
   tint(() => { ctx.moveTo(-16, -2.4); ctx.quadraticCurveTo(-26, 0, -16, 2.4); ctx.closePath(); }, '#fff3bf');
@@ -5201,6 +5222,7 @@ function rocketIcon(x: Loose, y: Loose, k: Loose) { // a rocket, nose up and rig
   ctx.restore();
 }
 function magnetIcon(x: Loose, y: Loose, k: Loose) { // a red horseshoe magnet, silver tips, a spark of pull
+  if (artIcon('magnet', x, y, k)) return;
   iconStart(x, y, k);
   const shoe = () => { ctx.moveTo(-20, -16); ctx.lineTo(-8, -16); ctx.lineTo(-8, 2); ctx.arc(0, 2, 8, Math.PI, 0, true); ctx.lineTo(8, -16); ctx.lineTo(20, -16); ctx.lineTo(20, 2); ctx.arc(0, 2, 20, 0, Math.PI); ctx.closePath(); };
   ink(shoe, '#e03131');
@@ -5239,6 +5261,7 @@ function jumpIcon(x: Loose, y: Loose, k: Loose) { // a coiled spring and an arro
   ctx.restore();
 }
 function shieldIcon(x: Loose, y: Loose, k: Loose) { // a green shield, a white tick
+  if (artIcon('shield', x, y, k)) return;
   iconStart(x, y, k);
   const sh = () => { ctx.moveTo(0, -21); ctx.quadraticCurveTo(10, -14, 19, -14); ctx.quadraticCurveTo(20, 10, 0, 21); ctx.quadraticCurveTo(-20, 10, -19, -14); ctx.quadraticCurveTo(-10, -14, 0, -21); ctx.closePath(); };
   ink(sh, '#19c37d');
@@ -5249,6 +5272,7 @@ function shieldIcon(x: Loose, y: Loose, k: Loose) { // a green shield, a white t
   ctx.restore();
 }
 function clockIcon(x: Loose, y: Loose, k: Loose) { // an hourglass in its wooden frame, the sand running
+  if (artIcon('clock', x, y, k)) return;
   iconStart(x, y, k);
   ink(() => { ctx.moveTo(-11, -17); ctx.lineTo(11, -17); ctx.quadraticCurveTo(11, -6, 2, 0); ctx.quadraticCurveTo(11, 6, 11, 17); ctx.lineTo(-11, 17); ctx.quadraticCurveTo(-11, 6, -2, 0); ctx.quadraticCurveTo(-11, -6, -11, -17); ctx.closePath(); }, '#d9f1ff');
   tint(() => { ctx.moveTo(-7, -12); ctx.lineTo(7, -12); ctx.quadraticCurveTo(5, -5, 0, -2); ctx.quadraticCurveTo(-5, -5, -7, -12); ctx.closePath(); }, '#ffc83d');
@@ -5259,6 +5283,7 @@ function clockIcon(x: Loose, y: Loose, k: Loose) { // an hourglass in its wooden
   ctx.restore();
 }
 function dynIcon(x: Loose, y: Loose, k: Loose) { // three red sticks, a black strap, a fizzing fuse
+  if (artIcon('dynamite', x, y, k)) return;
   iconStart(x, y, k);
   for (const o of [-10, 0, 10]) { ink(rr2(o - 4.6, -13, 9.2, 28, 3), '#e03131'); tint(rr2(o - 3, -11, 2.4, 24, 1.2), '#ff8787'); tint(() => { ctx.ellipse(o, -11.5, 3.4, 1.6, 0, 0, Math.PI * 2); }, '#f8d7a8'); }
   ink(rr2(-16, 0, 32, 5, 1.5), '#2b2536', 1.6);

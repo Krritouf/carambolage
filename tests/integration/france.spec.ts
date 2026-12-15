@@ -201,3 +201,27 @@ test('the shops and the Arc de Triomphe are painted at every stage of damage, al
   });
   expect(errors).toEqual([]); expect(same).toEqual([]);
 });
+
+test('the flames, the smoke, the shops\' signs and the Etoile\'s lawn are painted in France', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  await openLevel(page, 20);
+  await page.waitForTimeout(300); // the pictures decode
+  const same = await page.evaluate(() => {
+    const g = window.game!, st = g.state as any, cam = g.cam as any, cv = document.getElementById('game') as HTMLCanvasElement, c = cv.getContext('2d')!, out: string[] = [];
+    const shop = st.shops.find((S: any) => S !== st.arc);
+    const shot = (x: number, y: number, part: string, art: boolean) => {
+      st.lv.art = art; st.shake = 0; cam.x = x; cam.y = y; cam.zoom = 2; st.bodies = [];
+      st.parts = part ? [{ type: part, x, y, z: 0, vx: 0, vy: 0, vz: 0, life: 1, max: 1, size: 1 }] : [];
+      g.step(0, true); return [...c.getImageData(cv.width / 2 - 14, cv.height / 2 - 14, 28, 28).data];
+    };
+    const diff = (a: number[], b: number[]) => a.reduce((n, v, i) => n + (v !== b[i] ? 1 : 0), 0);
+    for (const part of ['fire', 'smoke']) { // over the painted road: the particle itself changes, and shows
+      const bare = shot(400, 0, '', true), art = shot(400, 0, part, true), bare0 = shot(400, 0, '', false), drawn = shot(400, 0, part, false);
+      if (diff(bare, art) < 200 || diff(bare0, drawn) < 200 || diff(art, drawn) < 200) out.push(part);
+    }
+    if (!diff(shot(shop.x, shop.y - 20, '', true), shot(shop.x, shop.y - 20, '', false))) out.push('sign');
+    if (!diff(shot(0, 70, '', true), shot(0, 70, '', false))) out.push('lawn');
+    return out;
+  });
+  expect(errors).toEqual([]); expect(same).toEqual([]);
+});

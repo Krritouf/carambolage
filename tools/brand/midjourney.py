@@ -8,10 +8,12 @@ SRC, OUT = Path('../assets/midjourney'), Path('assets/art')
 PX, PAD = 4, 6  # pixels a world unit; room round the body, SPRITE_PAD in main.ts
 VEHICLES = {'car': (42, 21), 'taxi': (43, 21), 'bus': (112, 30), 'tanker': (96, 28), 'fire': (104, 30),
             'sport': (46, 23), 'van': (54, 26), 'tractor': (50, 30), 'trailer': (112, 30), 'police': (44, 21), 'ambulance': (56, 25), 'truck': (92, 30), 'moto': (30, 12), 'farmtractor': (56, 40), 'convoy': (133, 40)}
+SIZES = VEHICLES | {'monster': (60, 40)}  # and the one only the United States have
 FILES = {'farmtractor': 'farm-tractor', 'eiffel': 'effeil', 'mecha-body': 'meca-body'}  # the pictures named otherwise
 PAINT = {'car': 0, 'sport': 0, 'van': 0, 'tractor': 0.5, 'truck': 0.7, 'farmtractor': 0}  # white vehicles the game tints: from what share of the length on (the cab alone)
 UK = ['car', 'taxi', 'bus', 'police', 'ambulance', 'truck', 'trailer']  # the United Kingdom's own, uk-*.png, the same sizes
 JP = ['car', 'kei', 'taxi', 'police', 'ambulance', 'bus', 'truck', 'moto']  # Japan's own, jp-*.png; the kei truck is one of its cars
+US = {'pickup': 'car', 'suv': 'car', 'muscle': 'sport', 'taxi': 'taxi', 'police': 'police', 'ambulance': 'ambulance', 'bus': 'bus', 'truck': 'truck', 'icecream': 'truck', 'monster': 'monster'}  # the United States' own, us-*.png, and whose size each has
 ITEMS = ['tank', 'ac', 'solar', 'garden', 'skylight', 'chimney']  # the sheets, left to right, top to bottom
 GEAR, WINDOWS = ['bullbar', 'armor', 'dynamite', 'rocket'], ['shutters', 'balcony', 'wide', 'flowers']
 
@@ -22,7 +24,7 @@ CRANE = ['cab', 'weights', 'hook', 'base']
 DAMAGE = ['hole', None, 'rubble', 'crack']  # None: the broken corner, not used (its outer edges are cut straight)
 
 UPGRADES, GADGETS = ['engine', 'bullbar', 'armor', 'clock', 'shield', 'magnet'], ['dynamite', 'rocket', 'trex', 'farmers']
-SHOPS = ['boulangerie', 'boucherie', 'bijouterie', 'banque', 'labo', None]  # None: the fuel pump, for the United States' station
+SHOPS = ['boulangerie', 'boucherie', 'bijouterie', 'banque', 'labo', 'station']
 
 
 def cut_out(name):
@@ -111,6 +113,35 @@ def split(sheet_name, names, prefix, size):
             save(Image.fromarray(np.clip(p, 0, 255).astype('uint8'), 'RGBA'), f'{prefix}{name}-lit')
 
 
+def floats(sheet_name, names, prefix, length=84, width=34):
+    """A two by two sheet of parade floats, each at the vehicles' size and margin: what stands out above its platform
+    (a star's point, candles) has to fit in the margin, so a tall one is drawn a little narrower."""
+    sheet = cut_out(sheet_name); w, h = sheet.width // 2, sheet.height // 2
+    for i, name in enumerate(names):
+        one = sheet.crop((i % 2 * w, i // 2 * h, (i % 2 + 1) * w, (i // 2 + 1) * h)); solid = np.asarray(one)[..., 3] > 128
+        cols, rows = np.where(solid.sum(0) > h * 0.1)[0], np.where(solid.any(1))[0]; x0, x1, y1 = cols[0], cols[-1] + 1, rows[-1] + 1
+        top = np.median([np.where(solid[:, x])[0][0] for x in range(x0 + (x1 - x0) // 10, x0 + (x1 - x0) // 5)])  # the platform's edge, behind the figure
+        kx, ky = (x1 - x0) / length, max((y1 - top) / width, (y1 - rows[0]) / (width + PAD - 0.5))
+        box = [round(v) for v in (x0 - PAD * kx, y1 - (width + PAD) * ky, x1 + PAD * kx, y1 + PAD * ky)]
+        save(one.crop(box).resize(((length + 2 * PAD) * PX, (width + 2 * PAD) * PX), Image.LANCZOS), prefix + name)
+
+
+def train():
+    """The wagons of the sheet, without their couplings and shorter, whole ribs, posts or lengths of walkway taken out of their middle
+    (as shares of the body's length); and a length of track, upright, that repeats: five sleepers, its end melted into what comes before its start."""
+    sheet = cut_out('us-wagons.png'); solid = np.asarray(sheet)[..., 3] > 128
+    for (name, left, right, cuts), (top, bottom) in zip((('container', 0.068, 0.934, [(0.342, 0.6585)]), ('hopper', 0.071, 0.928, [(0.19, 0.5087)]),
+                                                          ('tank', 0.058, 0.946, [(0.21, 0.305), (0.325, 0.43), (0.565, 0.668)])), runs(solid.any(1), 12), strict=True):
+        cols = np.where(solid[top:bottom].any(0))[0]; w = cols[-1] + 1 - cols[0]; body = sheet.crop((cols[0] + round(w * left), top, cols[0] + round(w * right), bottom))
+        keep, at = [], 0
+        for a, b in cuts + [(1, None)]: keep.append(np.asarray(body)[:, round(at * body.width):round(a * body.width)]); at = b
+        out = Image.fromarray(np.concatenate(keep, 1), 'RGBA'); out.thumbnail((400, 400), Image.LANCZOS); save(out, 'us-' + name)
+        if name == 'container': save(paint_of(out, 0), 'us-container-paint')
+    im = np.asarray(Image.open(SRC / 'us-rails.png').convert('RGB')).astype(float); a, n, f = 249, 1283, 60
+    tile = im[:, a:a + n].copy(); k = np.linspace(0, 1, f)[None, :, None]; tile[:, -f:] = tile[:, -f:] * (1 - k) + im[:, a - f:a] * k
+    save(Image.fromarray(tile.astype('uint8')).transpose(Image.Transpose.ROTATE_90).resize((270, 390), Image.LANCZOS), 'us-rails')
+
+
 def items():
     sheet = cut_out('roof-items.png'); w, h = sheet.width // 3, sheet.height // 2
     for i, name in enumerate(ITEMS):
@@ -142,13 +173,15 @@ cut = {k: vehicle(k, *size) for k, size in VEHICLES.items()}
 for k, start in PAINT.items(): save(paint_of(cut[k], start), k + '-paint')
 cut |= {'uk-' + k: vehicle('uk-' + k, *VEHICLES[k]) for k in UK}
 cut |= {'jp-' + k: vehicle('jp-' + k, *VEHICLES['car' if k == 'kei' else k]) for k in JP}
-for k, start in {'uk-car': 0, 'uk-truck': 0.74, 'jp-car': 0, 'jp-kei': 0.57, 'jp-truck': 0.74}.items(): save(paint_of(cut[k], start), k + '-paint')
+cut |= {'us-' + k: vehicle('us-' + k, *SIZES[like]) for k, like in US.items()}
+for k, start in {'uk-car': 0, 'uk-truck': 0.74, 'jp-car': 0, 'jp-kei': 0.57, 'jp-truck': 0.74, 'us-pickup': 0, 'us-suv': 0, 'us-muscle': 0, 'us-truck': 0.655}.items(): save(paint_of(cut[k], start), k + '-paint')
 whole('eiffel', 960); whole('arc-roof', 400); whole('arc-front', 400); whole('arc-ruin', 480); whole('ruin', 640); whole('ruin-2', 640); split('roof-damage.png', DAMAGE, 'damage-', 200); whole('crane-lattice', 420, turn=True); split('crane-parts.png', CRANE, 'crane-', 120)
-for name, size in (('bigben', 960), ('nessie', 900), ('nessie-flipper', 128), ('nessie-water', 480), ('pagoda', 960), ('mecha-body', 640)): whole(name, size, solid=128)
+for name, size in (('bigben', 960), ('nessie', 900), ('nessie-flipper', 128), ('nessie-water', 480), ('pagoda', 960), ('mecha-body', 640), ('liberty', 960), ('twister', 480), ('us-loco', 480)): whole(name, size, solid=128)
 split('meca-parts.png', ['foot', 'hand', 'arm'], 'mecha-', 220); split('jp-icons.png', ['ramen', 'jouets', None], 'icon-', 128)  # None: the robot's helmet, a lifebelt once small: its whole body instead, looking down
 face = Image.open(OUT / 'mecha-body.webp').transpose(Image.Transpose.ROTATE_270); face.thumbnail((128, 128), Image.LANCZOS); save(face, 'icon-mecha')
 split('jp-windows.png', ['slide', 'lattice', 'awning', 'balcony'], 'jp-window-', 96)
 split('uk-icons.png', ['pub', 'salon', 'nessie'], 'icon-', 128); split('uk-windows.png', ['sash', 'bay', 'arch', 'flowers'], 'uk-window-', 96)
+floats('us-floats.png', ['star', 'cake', 'rocket', 'balloon'], 'us-float-'); train(); split('us-icons.png', ['diner', 'donuts', 'twister'], 'icon-', 128); split('us-windows.png', ['escape', 'aircon', 'office', 'stripes'], 'us-window-', 96)
 whole('trex', 720); whole('trex-foot', 128)
 split('props.png', PROPS, 'prop-', 160); split('flames.png', '1234', 'flame-', 110); split('smoke.png', '1234', 'smoke-', 110); whole('island', 640)
 split('upgrade-icons.png', UPGRADES, 'icon-', 128); split('gadget-icons.png', GADGETS, 'icon-', 128); split('shop-icons.png', SHOPS, 'icon-', 128)

@@ -2120,12 +2120,17 @@ function drawRailBeds() {
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(cam.zoom, cam.zoom); ctx.translate(-camDraw.x, -camDraw.y);
   for (const c of st.crossings) {
     ctx.fillStyle = '#8a8177'; ctx.fillRect(c.x - c.hw, y0, c.hw * 2, y1 - y0); // the ballast
-    for (const tx of c.tracks) {
+    if (artOn()) { // the track's picture, again and again; across the boulevard the road comes up to the rails
+      ctx.save(); ctx.beginPath(); ctx.rect(c.x - c.hw, y0, c.hw * 2, y1 - y0); ctx.clip();
+      for (const tx of [c.tracks[0] - 45, c.tracks[c.tracks.length - 1] + 45, ...c.tracks]) for (let y = Math.floor(y0 / 65) * 65; y < y1; y += 65) ctx.drawImage(ART['us-rails'], tx - 22.5, y, 45, 65.3);
+      for (const tx of c.tracks) for (const [a, b] of [[-30, -11.6], [-7.4, 7.4], [11.6, 30]]) artFill(ctx, 'asphalt', 380, tx + a, -st.roadHalf, tx + b, st.roadHalf);
+      ctx.restore();
+    } else for (const tx of c.tracks) {
       ctx.fillStyle = '#5c4632'; for (let y = Math.floor(y0 / 14) * 14; y < y1; y += 14) ctx.fillRect(tx - 17, y, 34, 6); // the sleepers
       ctx.fillStyle = '#ced4da'; ctx.fillRect(tx - 11, y0, 3, y1 - y0); ctx.fillRect(tx + 8, y0, 3, y1 - y0); // the rails
     }
     // across the boulevard: the road's planks between the rails, white stop lines on each side
-    ctx.fillStyle = '#5b6584'; for (const tx of c.tracks) ctx.fillRect(tx - 8, -st.roadHalf, 16, st.roadHalf * 2);
+    if (!artOn()) { ctx.fillStyle = '#5b6584'; for (const tx of c.tracks) ctx.fillRect(tx - 8, -st.roadHalf, 16, st.roadHalf * 2); }
     ctx.fillStyle = '#f8f9fa'; ctx.fillRect(c.x - c.hw - 22, 0, 4, st.roadHalf * roadSide()); ctx.fillRect(c.x + c.hw + 18, 0, 4, -st.roadHalf * roadSide());
   }
   ctx.restore();
@@ -2160,6 +2165,16 @@ function drawTrain(tr: Loose) {
     ctx.globalAlpha = 0.28; poly(rect(b, 0, 0, c.len, 30).map((q: Loose) => P(q[0] + 8, q[1] + 10, 0)), '#120b2a'); ctx.globalAlpha = 1;
     box(0, c.len - 6, 22, 0, 8, '#212529', '#212529'); // the frame and the bogies
     if (c.gone) { box(0, c.len - 10, 26, 8, 16, '#2b2b2b', '#1d1d1d'); continue; } // a burnt-out frame
+    if (artOn()) { // the sides drawn, the picture on top
+      const top = (pic: ArtName | HTMLCanvasElement, h: number, len: number, wid: number) => flatPicture(pic, tr.x, y, h, len, wid, a);
+      if (c.kind === 'loco') { box(-6, c.len - 18, 25, 8, 28, '#22355f', '#1a2a4d'); top('us-loco', 30, c.len + 4, 32); }
+      else if (c.kind === 'hopper') { box(0, c.len - 8, 27, 8, 32, '#6e3a20', '#6e3a20'); top('us-hopper', 33, c.len - 6, 30); }
+      else if (c.kind === 'tank') { box(0, c.len - 12, 20, 8, 24, '#1d1f24', '#1d1f24'); top('us-tank', 30, c.len - 4, 29); }
+      else for (const [h, color] of [[28, c.color], [48, c.color2]] as [number, string][]) { // two containers, one on the other
+        box(0, c.len - 8, 28, h - 20, h, color, shade(color, 0.62)); if (h === 48) { top('us-container', h, c.len - 7, 29); top(tinted('us-container-paint', color), h, c.len - 7, 29); }
+      }
+      continue;
+    }
     if (c.kind === 'loco') {
       box(-8, c.len - 26, 26, 8, 30, c.color, shade(c.color, 0.7)); // the long hood
       box(c.len / 2 - 20, 22, 30, 8, 40, c.color, '#22305a'); // the cab at the front
@@ -2238,6 +2253,10 @@ function drawTwister(tw: Loose) {
   const z = cam.zoom, Hh = tune.twister_height, n = 16;
   ctx.globalAlpha = 0.35; ctx.fillStyle = '#8c7a5b';
   for (const r of [90, 64]) { const p = P(tw.x, tw.y, 2); ctx.beginPath(); ctx.ellipse(p[0], p[1], r * z, r * z * 0.75, 0, 0, Math.PI * 2); ctx.fill(); }
+  if (artOn()) { // its picture piled up, wider and slower toward the top, clear enough to see what it carries
+    for (let i = 0; i <= 6; i++) { const k = i / 6, r = 26 + 120 * k * k + 18 * k; ctx.globalAlpha = 0.8 - 0.42 * k; flatPicture('twister', tw.x + Math.sin(tw.t * 1.3 + k * 2.4) * 40 * k, tw.y, Hh * k, r * 2, r * 2, -tw.t * (7 - 4 * k) + k * 2); }
+    ctx.globalAlpha = 1; return;
+  }
   for (let i = 0; i <= n; i++) {
     const k = i / n, h = Hh * k, r = 16 + 120 * k * k + 18 * k, sway = Math.sin(tw.t * 1.3 + k * 2.4) * 40 * k;
     const p = P(tw.x + sway, tw.y, h), s = 1 + h * z * tune.persp, rx = r * z * s, ry = rx * 0.7;
@@ -2261,6 +2280,7 @@ function drawTwister(tw: Loose) {
   ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
 }
 function twisterIcon(x: number, y: number, k: number) { // a grey funnel with its swirl, a car caught in it
+  if (artIcon('twister', x, y, k)) return;
   iconStart(x, y, k);
   ink(() => { ctx.moveTo(-22, -24); ctx.quadraticCurveTo(0, -30, 22, -24); ctx.quadraticCurveTo(10, -4, 4, 10); ctx.quadraticCurveTo(2, 20, -2, 24); ctx.quadraticCurveTo(-4, 14, -6, 8); ctx.quadraticCurveTo(-12, -6, -22, -24); ctx.closePath(); }, '#868e96');
   ctx.strokeStyle = '#dee2e6'; ctx.lineWidth = 2; ctx.lineCap = 'round';
@@ -2315,6 +2335,7 @@ function drawLiberte(c: Loose) {
   const shaft = (h0: number, h1: number, w: number, col: string) => { const n = Math.max(1, Math.round((h1 - h0) / 12)); for (let i = 0; i < n; i++) beam(at(h0 + (h1 - h0) * i / n, 0), at(h0 + (h1 - h0) * (i + 1) / n, 0), w, col); };
   const cu = '#5fae96', cuD = '#3b7d69', cuL = '#8fd3bd', gran = '#bfb39c', granD = '#8c826f', gold = '#f2b632';
   if (!c.fallen) beam([c.x - 46, c.y, 0], [c.x + 46, c.y, 0], 20, '#7a8f5c'); // the island's lawn
+  if (artOn()) return linePicture('liberty', h => at(h, 0), 0, Hm, 92, 40);
   const P0 = Hm * 0.42; // the pedestal: a stepped base, the shaft, its cornice
   shaft(0, Hm * 0.08, 86, granD); shaft(0, Hm * 0.08, 82, gran);
   shaft(Hm * 0.08, P0, 54, granD); shaft(Hm * 0.08, P0, 50, gran);
@@ -3036,7 +3057,8 @@ function prism(pts: Loose, h0: Loose, h1: Loose, top: Loose, side: Loose, window
   return r;
 }
 const STRIPS = new Map<string, HTMLCanvasElement>(), WINDOW_ART: ArtName[] = ['window-shutters', 'window-balcony', 'window-wide', 'window-flowers'],
-  WINDOW_ART_OF: Loose = { uk: ['uk-window-sash', 'uk-window-bay', 'uk-window-arch', 'uk-window-flowers'], jp: ['jp-window-slide', 'jp-window-lattice', 'jp-window-awning', 'jp-window-balcony'] }; // a country's own four, else France's
+  WINDOW_ART_OF: Loose = { uk: ['uk-window-sash', 'uk-window-bay', 'uk-window-arch', 'uk-window-flowers'], jp: ['jp-window-slide', 'jp-window-lattice', 'jp-window-awning', 'jp-window-balcony'],
+    us: ['us-window-escape', 'us-window-aircon', 'us-window-office', 'us-window-stripes'] }; // a country's own four, else France's
 /** A floor of n painted windows, in the shade of a wall lit to f (prism's): baked once, then stretched over the floor. night: 0 by day,
  * else which of three ways some of them are lit. */
 function windowStrip(n: number, style: number, f: number, night: number): HTMLCanvasElement {
@@ -4013,16 +4035,20 @@ const SPRITES = new Map<string, Loose>();
 let SPRITE_REC: Loose[] | null = null, spriteScale = 0;
 const SPRITE_PAD = 6, SPRITE_MAX = 300; // world units round the body (wheels, bars); sprites kept before the cache starts again
 /** Whether the country being played has the painted pictures (art.ts) in place of the drawn shapes; a level with "art": false stays drawn. */
-const ART_COUNTRIES = new Set(['fr', 'uk', 'jp']);
+const ART_COUNTRIES = new Set(['fr', 'uk', 'jp', 'us']);
 const artOn = () => ART_COUNTRIES.has(country) && !(state && state.lv.art === false) && artReady();
-const ART_VEHICLES = new Set(['car', 'taxi', 'bus', 'tanker', 'fire', 'police', 'ambulance', 'truck', 'moto', 'trailer', 'sport', 'van', 'tractor', 'farmtractor', 'convoy', 'hay']);
 /** The name of the picture a vehicle has, the player's by its model. */
 const artName = (b: Loose): string => { const k = b.kind === 'player' ? MODELS[b.model || 'sport'].draw : b.wide && b.kind === 'truck' ? 'convoy' : b.kind; return k === 'player' ? 'sport' : k; };
-const artVehicle = (b: Loose) => ART_VEHICLES.has(artName(b)) && artOn();
+const artVehicle = (b: Loose) => (artName(b) === 'hay' || artPic(b, artName(b)) in ART) && artOn();
 /** The picture a vehicle's name has in the country being played: its own (uk-taxi), else France's. In the United Kingdom the small car is
- * one car in two of the traffic, and the player's first; in Japan the cars are cubes, kei trucks and saloons. */
+ * one car in two of the traffic, and the player's first; in Japan the cars are cubes, kei trucks and saloons,
+ * in the United States pickups, SUVs and saloons, and one lorry in two sells ice cream. */
 function artPic(b: Loose, name: string): ArtName {
   if (country === 'jp' && name === 'car') return (['jp-car', 'jp-kei', 'car'] as ArtName[])[b.id % 3];
+  if (country === 'us' && name === 'car') return (['us-pickup', 'us-suv', 'car'] as ArtName[])[b.id % 3];
+  if (country === 'us' && name === 'sport') return 'us-muscle';
+  if (country === 'us' && name === 'float') return (['us-float-star', 'us-float-cake', 'us-float-rocket', 'us-float-balloon'] as ArtName[])[(b.look || 0) % 4];
+  if (country === 'us' && name === 'truck' && b.kind !== 'player' && b.id % 2) return 'us-icecream';
   const own = country + '-' + (country === 'uk' && name === 'sport' ? 'car' : name);
   return (own in ART && !(name === 'car' && b.id % 2) ? own : name) as ArtName;
 }
@@ -4031,8 +4057,9 @@ const artPaint = (b: Loose, name: string): string | null => name === 'truck' ? (
 /** Where a picture's lamps are, as shares of its length and width: brake lights (from the middle, each side), the light bar and its width. */
 const ART_BRAKES: Record<string, [number, number]> = { car: [-0.46, 0.31], taxi: [-0.46, 0.31], police: [-0.46, 0.36], sport: [-0.46, 0.36], van: [-0.48, 0.33], ambulance: [-0.48, 0.33],
   'uk-car': [-0.44, 0.29], 'uk-taxi': [-0.445, 0.25], 'uk-police': [-0.445, 0.3], 'uk-ambulance': [-0.465, 0.32],
-  'jp-car': [-0.47, 0.28], 'jp-kei': [-0.475, 0.31], 'jp-taxi': [-0.48, 0.36], 'jp-police': [-0.465, 0.31], 'jp-ambulance': [-0.475, 0.34] };
-const ART_SIREN: Record<string, [number, number]> = { fire: [0.327, 0.7], police: [-0.034, 0.68], ambulance: [0.103, 0.82], 'uk-police': [-0.058, 0.63], 'uk-ambulance': [0.171, 0.84], 'jp-police': [-0.065, 0.62], 'jp-ambulance': [0.13, 0.8] };
+  'jp-car': [-0.47, 0.28], 'jp-kei': [-0.475, 0.31], 'jp-taxi': [-0.48, 0.36], 'jp-police': [-0.465, 0.31], 'jp-ambulance': [-0.475, 0.34],
+  'us-pickup': [-0.455, 0.31], 'us-suv': [-0.475, 0.3], 'us-muscle': [-0.475, 0.28], 'us-taxi': [-0.47, 0.28], 'us-police': [-0.465, 0.32], 'us-ambulance': [-0.485, 0.29] };
+const ART_SIREN: Record<string, [number, number]> = { fire: [0.327, 0.7], police: [-0.034, 0.68], ambulance: [0.103, 0.82], 'uk-police': [-0.058, 0.63], 'uk-ambulance': [0.171, 0.84], 'jp-police': [-0.065, 0.62], 'jp-ambulance': [0.13, 0.8], 'us-police': [-0.033, 0.76], 'us-ambulance': [0.139, 0.72] };
 /** A scooter's rider from above, over its picture: the jacket with its arms to the handlebars, the helmet. */
 function artRider(b: Loose) {
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(W / (b.hl * 2 + SPRITE_PAD * 2), W / (b.hl * 2 + SPRITE_PAD * 2)); ctx.lineCap = 'round';
@@ -4089,7 +4116,7 @@ function drawArtVehicle(b: Loose, stage: number) {
   const L = b.hl * 2, Wd = b.hw * 2, h = b.height * 0.6; // h: the height drawVehicle copies the sprite at, so the lamps lie on it
   const fill = (color: string, alpha: number) => { ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; };
   ctx.imageSmoothingQuality = 'high';
-  const name = artName(b), pic = artPic(b, name), color = artPaint(b, name);
+  const name = artName(b), pic = artPic(b, name), color = pic + '-paint' in ART ? artPaint(b, name) : null;
   if (color) { // the paint first: white times the colour; then the rest of the vehicle under it
     const paint = ART[(pic + '-paint') as ArtName]; ctx.drawImage(paint, 0, 0, W, H);
     ctx.globalCompositeOperation = 'multiply';

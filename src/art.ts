@@ -140,6 +140,44 @@ import jpWindowSlideLitUrl from '../assets/art/jp-window-slide-lit.webp';
 import jpWindowLatticeLitUrl from '../assets/art/jp-window-lattice-lit.webp';
 import jpWindowAwningLitUrl from '../assets/art/jp-window-awning-lit.webp';
 import jpWindowBalconyLitUrl from '../assets/art/jp-window-balcony-lit.webp';
+import usPickupUrl from '../assets/art/us-pickup.webp';
+import usPickupPaintUrl from '../assets/art/us-pickup-paint.webp';
+import usSuvUrl from '../assets/art/us-suv.webp';
+import usSuvPaintUrl from '../assets/art/us-suv-paint.webp';
+import usMuscleUrl from '../assets/art/us-muscle.webp';
+import usMusclePaintUrl from '../assets/art/us-muscle-paint.webp';
+import usTaxiUrl from '../assets/art/us-taxi.webp';
+import usPoliceUrl from '../assets/art/us-police.webp';
+import usAmbulanceUrl from '../assets/art/us-ambulance.webp';
+import usBusUrl from '../assets/art/us-bus.webp';
+import usTruckUrl from '../assets/art/us-truck.webp';
+import usTruckPaintUrl from '../assets/art/us-truck-paint.webp';
+import usIcecreamUrl from '../assets/art/us-icecream.webp';
+import usMonsterUrl from '../assets/art/us-monster.webp';
+import iconStationUrl from '../assets/art/icon-station.webp';
+import libertyUrl from '../assets/art/liberty.webp';
+import twisterUrl from '../assets/art/twister.webp';
+import usLocoUrl from '../assets/art/us-loco.webp';
+import usContainerUrl from '../assets/art/us-container.webp';
+import usContainerPaintUrl from '../assets/art/us-container-paint.webp';
+import usHopperUrl from '../assets/art/us-hopper.webp';
+import usTankUrl from '../assets/art/us-tank.webp';
+import usRailsUrl from '../assets/art/us-rails.webp';
+import iconDinerUrl from '../assets/art/icon-diner.webp';
+import iconDonutsUrl from '../assets/art/icon-donuts.webp';
+import iconTwisterUrl from '../assets/art/icon-twister.webp';
+import usWindowEscapeUrl from '../assets/art/us-window-escape.webp';
+import usWindowAirconUrl from '../assets/art/us-window-aircon.webp';
+import usWindowOfficeUrl from '../assets/art/us-window-office.webp';
+import usWindowStripesUrl from '../assets/art/us-window-stripes.webp';
+import usWindowEscapeLitUrl from '../assets/art/us-window-escape-lit.webp';
+import usWindowAirconLitUrl from '../assets/art/us-window-aircon-lit.webp';
+import usWindowOfficeLitUrl from '../assets/art/us-window-office-lit.webp';
+import usWindowStripesLitUrl from '../assets/art/us-window-stripes-lit.webp';
+import usFloatStarUrl from '../assets/art/us-float-star.webp';
+import usFloatCakeUrl from '../assets/art/us-float-cake.webp';
+import usFloatRocketUrl from '../assets/art/us-float-rocket.webp';
+import usFloatBalloonUrl from '../assets/art/us-float-balloon.webp';
 
 const URLS = {
   car: carUrl, 'car-paint': carPaintUrl, taxi: taxiUrl, bus: busUrl, tanker: tankerUrl, fire: fireUrl, asphalt: asphaltUrl, roof: roofUrl,
@@ -250,6 +288,44 @@ const URLS = {
   'jp-window-lattice-lit': jpWindowLatticeLitUrl,
   'jp-window-awning-lit': jpWindowAwningLitUrl,
   'jp-window-balcony-lit': jpWindowBalconyLitUrl,
+  'us-pickup': usPickupUrl,
+  'us-pickup-paint': usPickupPaintUrl,
+  'us-suv': usSuvUrl,
+  'us-suv-paint': usSuvPaintUrl,
+  'us-muscle': usMuscleUrl,
+  'us-muscle-paint': usMusclePaintUrl,
+  'us-taxi': usTaxiUrl,
+  'us-police': usPoliceUrl,
+  'us-ambulance': usAmbulanceUrl,
+  'us-bus': usBusUrl,
+  'us-truck': usTruckUrl,
+  'us-truck-paint': usTruckPaintUrl,
+  'us-icecream': usIcecreamUrl,
+  'us-monster': usMonsterUrl,
+  'icon-station': iconStationUrl,
+  'liberty': libertyUrl,
+  'twister': twisterUrl,
+  'us-loco': usLocoUrl,
+  'us-container': usContainerUrl,
+  'us-container-paint': usContainerPaintUrl,
+  'us-hopper': usHopperUrl,
+  'us-tank': usTankUrl,
+  'us-rails': usRailsUrl,
+  'icon-diner': iconDinerUrl,
+  'icon-donuts': iconDonutsUrl,
+  'icon-twister': iconTwisterUrl,
+  'us-window-escape': usWindowEscapeUrl,
+  'us-window-aircon': usWindowAirconUrl,
+  'us-window-office': usWindowOfficeUrl,
+  'us-window-stripes': usWindowStripesUrl,
+  'us-window-escape-lit': usWindowEscapeLitUrl,
+  'us-window-aircon-lit': usWindowAirconLitUrl,
+  'us-window-office-lit': usWindowOfficeLitUrl,
+  'us-window-stripes-lit': usWindowStripesLitUrl,
+  'us-float-star': usFloatStarUrl,
+  'us-float-cake': usFloatCakeUrl,
+  'us-float-rocket': usFloatRocketUrl,
+  'us-float-balloon': usFloatBalloonUrl,
   ambulance: ambulanceUrl,
   moto: motoUrl,
   pavement: pavementUrl,

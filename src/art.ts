@@ -89,6 +89,15 @@ import iconBoucherieUrl from '../assets/art/icon-boucherie.webp';
 import iconBijouterieUrl from '../assets/art/icon-bijouterie.webp';
 import iconBanqueUrl from '../assets/art/icon-banque.webp';
 import iconLaboUrl from '../assets/art/icon-labo.webp';
+import ukCarUrl from '../assets/art/uk-car.webp';
+import ukCarPaintUrl from '../assets/art/uk-car-paint.webp';
+import ukTaxiUrl from '../assets/art/uk-taxi.webp';
+import ukBusUrl from '../assets/art/uk-bus.webp';
+import ukPoliceUrl from '../assets/art/uk-police.webp';
+import ukAmbulanceUrl from '../assets/art/uk-ambulance.webp';
+import ukTruckUrl from '../assets/art/uk-truck.webp';
+import ukTruckPaintUrl from '../assets/art/uk-truck-paint.webp';
+import ukTrailerUrl from '../assets/art/uk-trailer.webp';
 
 const URLS = {
   car: carUrl, 'car-paint': carPaintUrl, taxi: taxiUrl, bus: busUrl, tanker: tankerUrl, fire: fireUrl, asphalt: asphaltUrl, roof: roofUrl,
@@ -148,6 +157,15 @@ const URLS = {
   'icon-bijouterie': iconBijouterieUrl,
   'icon-banque': iconBanqueUrl,
   'icon-labo': iconLaboUrl,
+  'uk-car': ukCarUrl,
+  'uk-car-paint': ukCarPaintUrl,
+  'uk-taxi': ukTaxiUrl,
+  'uk-bus': ukBusUrl,
+  'uk-police': ukPoliceUrl,
+  'uk-ambulance': ukAmbulanceUrl,
+  'uk-truck': ukTruckUrl,
+  'uk-truck-paint': ukTruckPaintUrl,
+  'uk-trailer': ukTrailerUrl,
   ambulance: ambulanceUrl,
   moto: motoUrl,
   pavement: pavementUrl,

@@ -75,3 +75,26 @@ test('at tea time all the traffic stops, then sets off again', async ({ page }) 
   expect(r.stopped).toBeGreaterThan(0.9);
   expect(r.moving).toBeGreaterThan(0.6);
 });
+
+test('the United Kingdom is painted with its own vehicles, and France keeps hers', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  const middle: number[][] = [];
+  for (const country of ['uk', 'fr']) {
+    await page.goto(build(`manual=1&seed=7&scene=play&drive&country=${country}&level=4`));
+    await expect.poll(() => page.evaluate(() => typeof window.game?.step)).toBe('function');
+    await page.waitForTimeout(400); // the pictures
+    middle.push(await page.evaluate(() => {
+      const g = window.game!, st = g.state as any, cam = g.cam as any, b = st.bodies.find((o: any) => o.kind === 'ambulance');
+      Object.assign(b, { x: 0, y: 0, px: 0, py: 0, a: 0, pa: 0, vx: 0, vy: 0 }); st.bodies = [b, st.player]; st.phase = 'drive';
+      cam.x = 0; cam.y = 0; cam.zoom = 4; g.step(0, true);
+      const c = document.querySelector('canvas')!, w = Math.round(c.width * 0.08), h = Math.round(c.height * 0.1); // the mean of its roof, behind the cab
+      const d = c.getContext('2d')!.getImageData(Math.round(c.width / 2 - w), Math.round((c.height - h) / 2), w, h).data, at = [0, 0, 0];
+      for (let i = 0; i < d.length; i++) if (i % 4 < 3) at[i % 4]! += d[i]! / (d.length / 4);
+      return at;
+    }));
+  }
+  const [uk, fr] = middle as [number[], number[]];
+  expect(uk[0]! - uk[2]!).toBeGreaterThan(80); // a yellow ambulance
+  expect(Math.abs(fr[0]! - fr[2]!)).toBeLessThan(60); // a white one
+  expect(errors).toEqual([]);
+});

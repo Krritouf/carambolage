@@ -3959,17 +3959,24 @@ const SPRITES = new Map<string, Loose>();
 let SPRITE_REC: Loose[] | null = null, spriteScale = 0;
 const SPRITE_PAD = 6, SPRITE_MAX = 300; // world units round the body (wheels, bars); sprites kept before the cache starts again
 /** Whether the country being played has the painted pictures (art.ts) in place of the drawn shapes; a level with "art": false stays drawn. */
-const ART_COUNTRIES = new Set(['fr']);
+const ART_COUNTRIES = new Set(['fr', 'uk']);
 const artOn = () => ART_COUNTRIES.has(country) && !(state && state.lv.art === false) && artReady();
 const ART_VEHICLES = new Set(['car', 'taxi', 'bus', 'tanker', 'fire', 'police', 'ambulance', 'truck', 'moto', 'trailer', 'sport', 'van', 'tractor', 'farmtractor', 'convoy', 'hay']);
 /** The name of the picture a vehicle has, the player's by its model. */
 const artName = (b: Loose): string => { const k = b.kind === 'player' ? MODELS[b.model || 'sport'].draw : b.wide && b.kind === 'truck' ? 'convoy' : b.kind; return k === 'player' ? 'sport' : k; };
 const artVehicle = (b: Loose) => ART_VEHICLES.has(artName(b)) && artOn();
+/** The picture a vehicle's name has in the country being played: its own (uk-taxi), else France's. In the United Kingdom the small car is
+ * one car in two of the traffic, and the player's first. */
+function artPic(b: Loose, name: string): ArtName {
+  const own = country + '-' + (country === 'uk' && name === 'sport' ? 'car' : name);
+  return (own in ART && !(name === 'car' && b.id % 2) ? own : name) as ArtName;
+}
 /** The vehicles whose white paint takes a colour; the baker's trucks in the traffic all have the same blue cab. */
-const artPaint = (b: Loose, name: string): string | null => name === 'truck' ? (b.kind === 'player' ? b.color : '#3b5bdb') : ['car', 'sport', 'van', 'tractor', 'farmtractor'].includes(name) ? b.color : null;
+const artPaint = (b: Loose, name: string): string | null => name === 'truck' ? (b.kind === 'player' || country !== 'fr' ? b.color : '#3b5bdb') : ['car', 'sport', 'van', 'tractor', 'farmtractor'].includes(name) ? b.color : null;
 /** Where a picture's lamps are, as shares of its length and width: brake lights (from the middle, each side), the light bar and its width. */
-const ART_BRAKES: Record<string, [number, number]> = { car: [-0.46, 0.31], taxi: [-0.46, 0.31], police: [-0.46, 0.36], sport: [-0.46, 0.36], van: [-0.48, 0.33], ambulance: [-0.48, 0.33] };
-const ART_SIREN: Record<string, [number, number]> = { fire: [0.327, 0.7], police: [-0.034, 0.68], ambulance: [0.103, 0.82] };
+const ART_BRAKES: Record<string, [number, number]> = { car: [-0.46, 0.31], taxi: [-0.46, 0.31], police: [-0.46, 0.36], sport: [-0.46, 0.36], van: [-0.48, 0.33], ambulance: [-0.48, 0.33],
+  'uk-car': [-0.44, 0.29], 'uk-taxi': [-0.445, 0.25], 'uk-police': [-0.445, 0.3], 'uk-ambulance': [-0.465, 0.32] };
+const ART_SIREN: Record<string, [number, number]> = { fire: [0.327, 0.7], police: [-0.034, 0.68], ambulance: [0.103, 0.82], 'uk-police': [-0.058, 0.63], 'uk-ambulance': [0.171, 0.84] };
 /** A scooter's rider from above, over its picture: the jacket with its arms to the handlebars, the helmet. */
 function artRider(b: Loose) {
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(W / (b.hl * 2 + SPRITE_PAD * 2), W / (b.hl * 2 + SPRITE_PAD * 2)); ctx.lineCap = 'round';
@@ -4026,9 +4033,9 @@ function drawArtVehicle(b: Loose, stage: number) {
   const L = b.hl * 2, Wd = b.hw * 2, h = b.height * 0.6; // h: the height drawVehicle copies the sprite at, so the lamps lie on it
   const fill = (color: string, alpha: number) => { ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; };
   ctx.imageSmoothingQuality = 'high';
-  const name = artName(b), color = artPaint(b, name);
+  const name = artName(b), pic = artPic(b, name), color = artPaint(b, name);
   if (color) { // the paint first: white times the colour; then the rest of the vehicle under it
-    const paint = ART[(name + '-paint') as ArtName]; ctx.drawImage(paint, 0, 0, W, H);
+    const paint = ART[(pic + '-paint') as ArtName]; ctx.drawImage(paint, 0, 0, W, H);
     ctx.globalCompositeOperation = 'multiply';
     if (name === 'sport') { const y = (v: number) => H / 2 + v * W / (L + SPRITE_PAD * 2); ctx.fillStyle = color; for (const [v0, v1] of [[-Wd, -3.9], [-1.3, 1.3], [3.9, Wd]]) ctx.fillRect(0, y(v0), W, y(v1) - y(v0)); } // two racing stripes stay white
     else fill(color, 1);
@@ -4036,7 +4043,7 @@ function drawArtVehicle(b: Loose, stage: number) {
     ctx.globalCompositeOperation = 'destination-over';
   }
   if (name === 'hay') { const pad = SPRITE_PAD * W / (L + SPRITE_PAD * 2); ctx.drawImage(ART['prop-hay'], pad, pad, W - pad * 2, H - pad * 2); } // cut without the vehicles' margin
-  else ctx.drawImage(ART[name as ArtName], 0, 0, W, H);
+  else ctx.drawImage(ART[pic], 0, 0, W, H);
   ctx.globalCompositeOperation = 'source-over';
   const whole = name === 'moto' || name === 'hay'; // never crumpled: someone rides the one, the other is straw
   if (name === 'moto') artRider(b);
@@ -4047,7 +4054,7 @@ function drawArtVehicle(b: Loose, stage: number) {
   if (stage >= 4) fill('#1c181b', 0.55); // a wreck: the worst damage, burnt
   if (b.crushed) treadMarks(b, L, Wd);
   ctx.globalCompositeOperation = 'source-over';
-  const bl = ART_BRAKES[name], bar = ART_SIREN[name];
+  const bl = ART_BRAKES[pic], bar = ART_SIREN[pic];
   if (bl) for (const sd of [1, -1]) SPRITE_REC!.push({ t: 'brake', ox: L * bl[0], oy: sd * Wd * bl[1], len: 3, wid: 5, h });
   if (bar) SPRITE_REC!.push({ t: 'siren', ox: L * bar[0], wid: Wd * bar[1], h: h - 3.1 });
 }
@@ -4273,10 +4280,11 @@ function siren(b: Loose, ox: Loose, wid: Loose, h: Loose) { // a light bar: red 
 /** A light bar's lamps, red and blue taking turns, and their glow on the road; dark once the vehicle is wrecked. */
 function sirenLamps(b: Loose, ox: number, wid: number, h: number) {
   const live = b.dmg < b.value, red = Math.floor(((state && state.t) || 0) * 7 + b.id) % 2 === 0;
-  flat(b, ox, wid / 4, 4, wid / 2 - 1, b.z + h + 3.1, live && red ? '#ff4040' : '#6b1e1e');
+  const other = country === 'uk' ? ['#38c6ff', '#1e2f6b'] : ['#ff4040', '#6b1e1e']; // British lights are all blue
+  flat(b, ox, wid / 4, 4, wid / 2 - 1, b.z + h + 3.1, live && red ? other[0] : other[1]);
   flat(b, ox, -wid / 4, 4, wid / 2 - 1, b.z + h + 3.1, live && !red ? '#4a7dff' : '#1e2f6b');
   if (live) { // the glow on the road
-    const c = P(b.x, b.y, 0); ctx.globalAlpha = 0.07; ctx.fillStyle = red ? '#ff4040' : '#4a7dff';
+    const c = P(b.x, b.y, 0); ctx.globalAlpha = 0.07; ctx.fillStyle = red ? other[0] : '#4a7dff';
     ctx.beginPath(); ctx.arc(c[0], c[1], 40 * cam.zoom, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
   }
 }

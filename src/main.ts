@@ -988,7 +988,7 @@ const OIL_CELL = 48;
 function addOil(x: Loose, y: Loose, r: Loose, src: Loose, inv = true) {
   const st = state, n = 7, shape = [];
   for (let i = 0; i < n; i++) shape.push(0.7 + vr() * 0.5);
-  const o = { x, y, r, src, inv, shape, rot: vr() * 6, seq: ++st.oilSeq }; // seq: the replay shows only what was there at its moment
+  const o: Loose = { x, y, r, src, inv, shape, rot: vr() * 6, seq: ++st.oilSeq }; // seq: the replay shows only what was there at its moment
   st.oils.push(o);
   const k = cellKey(Math.floor(x / OIL_CELL), Math.floor(y / OIL_CELL));
   (st.oilGrid.get(k) || st.oilGrid.set(k, []).get(k)).push(o);
@@ -996,6 +996,15 @@ function addOil(x: Loose, y: Loose, r: Loose, src: Loose, inv = true) {
     const old = st.oils.shift(), ok = cellKey(Math.floor(old.x / OIL_CELL), Math.floor(old.y / OIL_CELL)), arr = st.oilGrid.get(ok);
     if (arr) arr.splice(arr.indexOf(old), 1);
   }
+  return o;
+}
+/** A drop of a leaking vehicle's trail, tied to the one before so that the trail is painted as one ribbon: from, where it comes from; d, its half width there. */
+function trailOil(b: Loose, r: number) {
+  const last = b.oilLast, o = addOil(b.x, b.y, r, b.id);
+  const from = last && last.x === b.leakX && last.y === b.leakY ? last : { x: b.leakX, y: b.leakY, d: r * 0.2 };
+  o.d = from.d * 0.6 + r * (0.12 + vr() * 0.28); // narrower than where it is slippery, its edge uneven
+  o.from = Math.hypot(o.x - from.x, o.y - from.y) < 40 ? { x: from.x, y: from.y, d: from.d } : { x: o.x, y: o.y, d: o.d }; // it flew over the rest
+  b.oilLast = o; b.leakX = b.x; b.leakY = b.y;
 }
 function onOil(b: Loose) {
   const cx = Math.floor(b.x / OIL_CELL), cy = Math.floor(b.y / OIL_CELL);
@@ -1331,7 +1340,7 @@ function updatePlay(dt: Loose) {
     b.pendT -= dt;
     if (b.leak && b.z < 2 && b.z > -10) { // a trail of oil from the impact to where it stops
       const sp = Math.hypot(b.vx, b.vy);
-      if (Math.hypot(b.x - b.leakX, b.y - b.leakY) > tune.oil_drop_gap) { addOil(b.x, b.y, tune.oil_radius * (0.7 + rng() * 0.5), b.id); b.leakX = b.x; b.leakY = b.y; }
+      if (Math.hypot(b.x - b.leakX, b.y - b.leakY) > tune.oil_drop_gap) trailOil(b, tune.oil_radius * (0.7 + rng() * 0.5));
       if (sp < 12) { b.leak = false; addOil(b.x, b.y, tune.oil_radius * 2.3, b.id); }
     }
     if (b.fuse > 0) { b.fuse -= sdt; if (b.fuse <= 0 && !b.exploded) { b.exploded = true; st.blasts.push(b); } }
@@ -4751,7 +4760,7 @@ function marksLayer(st: Loose) {
     }
   };
   for (let n = L.scorchN; n < st.scorch.length; n++) { const [x, y, r] = st.scorch[n]; put(x - r, y - r, x + r, y + r, 'scorch', st.scorch[n]); }
-  for (let n = i; n < st.oils.length; n++) { const o = st.oils[n], r = o.r * 1.25; put(o.x - r, o.y - r, o.x + r, o.y + r, 'oils', o); }
+  for (let n = i; n < st.oils.length; n++) { const o = st.oils[n], r = o.r * 1.25, q = o.from || o; put(Math.min(o.x, q.x) - r, Math.min(o.y, q.y) - r, Math.max(o.x, q.x) + r, Math.max(o.y, q.y) + r, 'oils', o); }
   for (let n = j; n < st.skids.length; n++) { const q = st.skids[n]; put(Math.min(q[0], q[2]) - 3, Math.min(q[1], q[3]) - 3, Math.max(q[0], q[2]) + 3, Math.max(q[1], q[3]) + 3, 'skids', q); }
   for (const [key, w] of todo) {
     let tile = L.tiles.get(key);
@@ -4781,6 +4790,16 @@ function paintMarks(g: CanvasRenderingContext2D, scorch: Loose[], oils: Loose[],
     g.fill();
     g.fillStyle = 'rgba(20,14,20,0.35)'; g.beginPath(); // a darker heart
     for (const [x, y, r] of scorch) smooth(x, y, 8, i => r * (0.4 + ((i * 104729) % 5) * 0.05), 0.4, 1);
+    g.fill();
+  }
+  const trail = oils.filter(o => o.from); oils = oils.filter(o => !o.from);
+  if (trail.length) { // ribbons: opaque, as each new piece is painted over the end of the last
+    g.fillStyle = '#1f1b2b'; g.beginPath();
+    for (const { x, y, d, from: q } of trail) {
+      const l = Math.hypot(x - q.x, y - q.y) || 1, nx = -(y - q.y) / l, ny = (x - q.x) / l;
+      g.moveTo(q.x + nx * q.d, q.y + ny * q.d); g.lineTo(q.x - nx * q.d, q.y - ny * q.d); g.lineTo(x - nx * d, y - ny * d); g.lineTo(x + nx * d, y + ny * d); g.closePath();
+      g.moveTo(x + d, y); g.arc(x, y, d, 0, Math.PI * 2); g.moveTo(q.x + q.d, q.y); g.arc(q.x, q.y, q.d, 0, Math.PI * 2); // the same way round as the piece: no hole where they overlap
+    }
     g.fill();
   }
   if (oils.length) {

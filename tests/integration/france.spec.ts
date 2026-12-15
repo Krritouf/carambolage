@@ -225,3 +225,18 @@ test('the flames, the smoke, the shops\' signs and the Etoile\'s lawn are painte
   });
   expect(errors).toEqual([]); expect(same).toEqual([]);
 });
+
+test('a leaking vehicle leaves one unbroken ribbon of oil', async ({ page }) => {
+  await openLevel(page, 4);
+  const r = await page.evaluate(() => {
+    const g = window.game!, st = g.state as any, b = st.bodies.find((o: any) => o.ai && o.kind === 'car');
+    b.x = 0; b.y = 0; b.leak = true; b.leakX = 0; b.leakY = 0; st.bodies = [st.player, b];
+    for (let i = 0; i < 40; i++) { b.ai = false; b.vx = 300; b.vy = 0; g.step(1, false); }
+    const trail = st.oils.filter((o: any) => o.from && o.src === b.id);
+    const cv = document.getElementById('game') as HTMLCanvasElement, c = cv.getContext('2d')!, mid = trail[trail.length >> 1], cam = g.cam as any; // and no hole in it, along its middle
+    st.bodies = [st.player]; st.parts = []; st.floats = []; st.shake = 0; cam.x = mid.x; cam.y = 0; cam.zoom = 2; g.step(0, true);
+    const px = c.getImageData(cv.width / 2 - 40, cv.height / 2, 80, 1).data; let holes = 0; for (let i = 0; i < 80; i++) if (px[i * 4] > 60) holes++;
+    return { holes, n: trail.length, broken: trail.filter((o: any, i: number) => i && (o.from.x !== trail[i - 1].x || o.from.d !== trail[i - 1].d)).length, flat: trail.filter((o: any) => !(o.d > 0)).length };
+  });
+  expect(r.n).toBeGreaterThan(5); expect(r.holes).toBe(0); expect(r.broken).toBe(0); expect(r.flat).toBe(0);
+});

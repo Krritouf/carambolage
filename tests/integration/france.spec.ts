@@ -169,3 +169,18 @@ test('on the painted level the T-Rex, its tail and feet, and the farmers cross t
   });
   expect(errors).toEqual([]); expect(r).toEqual({ both: true, same: false });
 });
+
+test('the big rig: its trailer rests on the fifth wheel, over the tractor\'s rear wheels, in line and when it swings', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('carambolage', JSON.stringify({ lv: 3, countries: { fr: { unlocked: 20, up: { cars: ['sport', 'semi'], car: 'semi', gear: {} } } } })));
+  await openLevel(page, 4);
+  const r = await page.evaluate(() => {
+    const g = window.game!, st = g.state as any, p = st.player, t = st.trailer;
+    const off = () => { // the fifth wheel (14 behind the tractor's middle) seen from the trailer: 13 behind its front, on its axis
+      const dx = p.x - 14 * Math.cos(p.a) - t.x, dy = p.y - 14 * Math.sin(p.a) - t.y, c = Math.cos(t.a), s = Math.sin(t.a);
+      return Math.hypot(dx * c + dy * s - (t.hl - 13), dy * c - dx * s);
+    };
+    const still = off(); p.a += 0.8; g.step(1, false);
+    return { still, swung: off(), angle: Math.abs(t.a - p.a) };
+  });
+  expect(r.still).toBeLessThan(0.5); expect(r.angle).toBeGreaterThan(0.3); expect(r.swung).toBeLessThan(3); // the tractor may still move after the trailer is placed
+});

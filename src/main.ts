@@ -311,7 +311,7 @@ const MODELS: Loose = {
   van: { name: 'Van', l: 54, w: 26, h: 28, color: '#ff922b', draw: 'van' },
   ambulance: { name: 'Ambulance', l: 56, w: 25, h: 32, color: '#f8f9fa', draw: 'ambulance' },
   truck: { name: 'Camion', l: 92, w: 30, h: 34, color: '#ff2d2d', draw: 'truck' },
-  semi: { name: 'Semi-remorque', l: 50, w: 30, h: 26, color: '#7b5cff', draw: 'tractor', trailer: true },
+  semi: { name: 'Semi-remorque', l: 50, w: 30, h: 26, color: '#7b5cff', draw: 'tractor', trailer: { at: -14, pin: 13 } },
   monster: { name: 'Monster truck', l: 60, w: 40, h: 44, color: '#7048e8', draw: 'monster', country: 'us' }, // drives over the small vehicles and crushes them
 };
 const CARS = Object.keys(MODELS);
@@ -357,7 +357,8 @@ const SHOPS: Loose = { // m: a masculine name ("le pub"), for "DÉTRUIT"
 // each country's five shops, in the same order and weights (the pub and the tea room, the ramen bar and the toy shop take the bakery's and the butcher's)
 const SHOP_KINDS: Loose = { fr: ['boulangerie', 'boucherie', 'bijouterie', 'banque', 'labo'], uk: ['pub', 'salon', 'bijouterie', 'banque', 'labo'], jp: ['ramen', 'jouets', 'bijouterie', 'banque', 'labo'], us: ['diner', 'donuts', 'bijouterie', 'banque', 'station'], br: ['jus', 'tongs', 'bijouterie', 'banque', 'labo'] };
 const isMine = (b: Loose) => b.kind === 'player' || b.kind === 'trailer';
-// the player's vehicle (and its trailer) for a model, facing angle a
+// the player's vehicle (and its trailer) for a model, facing angle a. The trailer rests on the tractor's fifth wheel: at from the
+// tractor's middle, pin behind the trailer's front
 function mkPlayerBodies(model: Loose, x: Loose, y: Loose, a: Loose) {
   const id = MODELS[model] ? model : 'sport', M = MODELS[id];
   const b = mkBody('player', x, y, a, M.color);
@@ -367,7 +368,7 @@ function mkPlayerBodies(model: Loose, x: Loose, y: Loose, a: Loose) {
   b.speedK = id === 'sport' ? 1 : tune['my_speed_' + id]; b.steerK = id === 'sport' ? 1 : tune['my_steer_' + id];
   const out = [b];
   if (M.trailer) {
-    const c = Math.cos(a), s = Math.sin(a), tl = KINDS.trailer.l / 2 + b.hl + 2;
+    const c = Math.cos(a), s = Math.sin(a), tl = KINDS.trailer.l / 2 - M.trailer.pin - M.trailer.at;
     const t = mkBody('trailer', x - c * tl, y - s * tl, a, '#f1f3f5'); t.ai = false; t.id = -2; t.stripe = M.color;
     out.push(t);
   }
@@ -556,7 +557,7 @@ function reset() {
   // player
   const [p, trailer] = mkPlayerBodies(up.car, roadSide() * tune.lane_width / 2, south + lv.approach, -Math.PI / 2); // in the street's own lane
   p.id = 0; p.inv = true; p.gear = { bullbar: G().bullbar, armor: G().armor, dynamite: G().dynamite, rocket: G().rocket }; st.player = p; st.bodies.push(p);
-  if (trailer) { trailer.inv = true; st.trailer = trailer; st.bodies.push(trailer); }
+  if (trailer) { trailer.inv = true; trailer.gear = { dynamite: G().dynamite }; st.trailer = trailer; st.bodies.push(trailer); }
   st.rocketsLeft = G().rocket ? tune.rockets_per_run + G().rocket2 * tune.rocket2_extra : 0;
   st.dynLeft = G().dynamite ? 1 + G().dynamite2 * tune.dynamite2_extra : 0; st.dynUsed = st.dynLeft <= 0;
   st.jumpsLeft = G().jump ? tune.jumps_per_run : 0;
@@ -1066,13 +1067,13 @@ function physics(dt: Loose) {
     b.w = Math.max(-tune.max_spin, Math.min(tune.max_spin, b.w));
     b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt;
   }
-  // the trailer is pulled by the hitch at the tractor's rear, and swings behind it (a jackknife when the tractor spins)
+  // the trailer is pulled by the fifth wheel over the tractor's rear axles, and swings round it (a jackknife when the tractor spins)
   const tr = st.trailer, pl = st.player;
   if (tr && pl) {
-    const hx = pl.x - Math.cos(pl.a) * pl.hl, hy = pl.y - Math.sin(pl.a) * pl.hl;
+    const { at, pin } = MODELS[pl.model].trailer, hx = pl.x + Math.cos(pl.a) * at, hy = pl.y + Math.sin(pl.a) * at;
     const rx = tr.x - Math.cos(tr.a) * tr.hl, ry = tr.y - Math.sin(tr.a) * tr.hl;
     let dx = hx - rx, dy = hy - ry; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
-    const nx = hx - dx * tr.hl, ny = hy - dy * tr.hl;
+    const nx = hx - dx * (tr.hl - pin), ny = hy - dy * (tr.hl - pin);
     tr.vx = (nx - tr.px) / dt; tr.vy = (ny - tr.py) / dt; tr.x = nx; tr.y = ny; tr.a = Math.atan2(dy, dx); tr.w = 0;
     tr.z = pl.z; tr.vz = pl.vz;
   }
@@ -3924,16 +3925,19 @@ function artRider(b: Loose) {
   oval(-3.4, 0, 3.7, 3.5, '#1d1a26'); oval(-3.4, 0, 3.1, 2.9, '#e9ecef'); oval(-1.6, 0, 1.1, 2.1, '#22305a'); oval(-4.4, -1, 1.1, 0.9, '#ffffff');
   ctx.restore();
 }
+/** Whether the player's dynamite has been used. The big rig carries it on its trailer, which covers the tractor's rear. */
+const dynGone = (b: Loose) => !!(state && state.dynUsed && (b === state.player || b === state.trailer));
 /** The garage's gear over the player's painted vehicle, in the frame drawVehicle set (u forward, v across, in world units). */
 function drawArtGear(b: Loose, under: boolean) {
   const g = b.gear, L = b.hl * 2, Wd = b.hw * 2, name = artName(b);
   if (under) { // what comes out from under the body
+    if (name === 'trailer') return;
     if (g.bullbar) ctx.drawImage(ART['gear-bullbar'], L / 2 - 8 - Math.min(L * 0.32, 18) * [0, 0.1, 0.27, 0.4, 0.45][wearStage(Math.min(1, b.dmg / b.value))], -Wd * 0.46, 14, Wd * 0.92);
     if (g.armor) for (const sd of [1, -1]) ctx.drawImage(ART['gear-armor'], -L * 0.36, sd * (Wd / 2 + 0.4) - 3.5, L * 0.74, 7);
     return;
   }
-  if (g.dynamite && !(state && state.dynUsed && b === state.player)) ctx.drawImage(ART['gear-dynamite'], -L * (name === 'tractor' ? 0.4 : 0.34) - 7, -5.5, 15, 11);
-  if (g.rocket) { // the launcher, and in front of it the rockets left
+  if (g.dynamite && name !== 'tractor' && !dynGone(b)) ctx.drawImage(ART['gear-dynamite'], L * (name === 'trailer' ? 0.32 : -0.34) - 7, -5.5, 15, 11);
+  if (g.rocket && name !== 'trailer') { // the launcher, and in front of it the rockets left
     const im = ART['gear-rocket'], cut = 0.46, x = (name === 'sport' ? -3 : name === 'truck' || name === 'tractor' ? L * 0.2 : 0) - 10, left = state && b === state.player ? state.rocketsLeft : 2;
     ctx.drawImage(im, 0, 0, im.width * cut, im.height, x, -5.75, 21 * cut, 11.5);
     for (let i = 0; i < Math.min(2, left); i++) ctx.drawImage(im, im.width * cut, im.height * i / 2, im.width * (1 - cut), im.height / 2, x + 21 * cut, -5.75 + 5.75 * i, 21 * (1 - cut), 5.75);
@@ -4018,7 +4022,7 @@ function drawVehicle(b: Loose) {
   const sp = vehicleSprite(b, stage), hm = b.z + (b.height || 20) * 0.6, p = P(b.x, b.y, hm);
   const k = cam.zoom * (1 + hm * cam.zoom * tune.persp) / spriteScale, rollK = Math.max(0.25, Math.abs(Math.cos(b.roll)));
   ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(b.a); ctx.scale(k, k * rollK);
-  const gear = b.kind === 'player' && b.gear, g = spriteScale;
+  const gear = isMine(b) && b.gear, g = spriteScale;
   if (gear) { ctx.scale(g, g); drawArtGear(b, true); ctx.scale(1 / g, 1 / g); }
   ctx.drawImage(sp.cv, -sp.cw / 2, -sp.ch / 2);
   if (gear) { ctx.scale(g, g); drawArtGear(b, false); }
@@ -4163,15 +4167,15 @@ function drawVehicleShapes(b: Loose) {
       flat(b, -L * 0.38, 0, 4, Wd * 0.9, z + 10.5, '#1d1a26'); // spoiler
     }
   }
-  if (b.kind === 'player' && b.gear) drawGear(b, box, L, Wd, z);
+  if (isMine(b) && b.gear) drawGear(b, box, L, Wd, z);
   ROUND_FLAT = false;
   if (b.kind !== 'moto') vehicleDamage(b, f, L, Wd); // crumpled, dented, scratched, cracked: by stage
   if (b.crushed) treadMarks(b, L, Wd);
 }
 // the garage's gear on the player's vehicle: bull bar, armour plates, dynamite, rocket launcher
 function drawGear(b: Loose, box: Loose, L: Loose, Wd: Loose, z: Loose) {
-  const M = MODELS[b.model || 'sport'], sport = M.draw === 'player', g = b.gear;
-  const deck = sport ? 10 : M.h, roof = M.h;
+  const trailer = b.kind === 'trailer', M = MODELS[b.model || 'sport'], sport = !trailer && M.draw === 'player', g = trailer ? { dynamite: b.gear.dynamite } : b.gear;
+  const deck = trailer ? b.height : sport ? 10 : M.h, roof = M.h;
   if (g.bullbar) { // a black bull bar: a cross bar and two uprights ahead of the bonnet
     box(L / 2 + 3, 3, Wd + 4, 2, 11, '#2b2b33', '#16161c');
     box(L / 2 + 1, 4, 3, 2, 9, '#2b2b33', '#16161c', Wd * 0.3); box(L / 2 + 1, 4, 3, 2, 9, '#2b2b33', '#16161c', -Wd * 0.3);
@@ -4180,8 +4184,8 @@ function drawGear(b: Loose, box: Loose, L: Loose, Wd: Loose, z: Loose) {
     box(0, L * 0.8, 2.5, 3, 9, '#868e96', '#495057', Wd / 2 + 1); box(0, L * 0.8, 2.5, 3, 9, '#868e96', '#495057', -Wd / 2 - 1);
     for (const o of [-0.3, 0, 0.3]) { flat(b, L * o, Wd / 2 + 1, 1.5, 1.5, z + 9.1, '#dee2e6'); flat(b, L * o, -Wd / 2 - 1, 1.5, 1.5, z + 9.1, '#dee2e6'); }
   }
-  if (g.dynamite && !(state && state.dynUsed && b === state.player)) { // three red sticks strapped behind
-    const at = sport ? -L * 0.3 : -L * 0.32;
+  if (g.dynamite && !M.trailer && !dynGone(b)) { // three red sticks strapped behind
+    const at = trailer ? L * 0.32 : sport ? -L * 0.3 : -L * 0.32;
     for (const o of [-4, 0, 4]) box(at, 10, 3.2, deck + 0.5, deck + 4, '#e03131', '#a61e1e', o);
     flat(b, at, 0, 2, 11, z + deck + 4.2, '#1d1a26'); // the strap
     flat(b, at - 6, 0, 3, 1.5, z + deck + 4.2, '#ffe066'); // the fuse
@@ -4917,6 +4921,11 @@ function smokeSprite(v: number) {
   }
   return (SMOKES[v] = cv);
 }
+/** Puts the player's trailer just after its tractor in the order they are drawn: it rests on it. */
+function trailerOver(list: Loose[]) {
+  const t = list.findIndex(b => b.kind === 'trailer'), p = list.findIndex(b => b.kind === 'player');
+  if (t >= 0 && t < p) list.splice(p, 0, list.splice(t, 1)[0]);
+}
 function drawWorld() {
   const st = state;
   NIGHT = !!(st.lv && st.lv.night);
@@ -4934,7 +4943,7 @@ function drawWorld() {
   for (const b of st.bodies) if (visible(b, 80)) (b.z < -10 && st.trenches ? lower : b.z > 26 ? air : ground).push(b);
   if (st.trenches) drawTrenches(lower);
   for (const b of ground) drawShadow(b);
-  ground.sort((a: Loose, b: Loose) => (a.z - b.z) || (a.y - b.y));
+  ground.sort((a: Loose, b: Loose) => (a.z - b.z) || (a.y - b.y)); trailerOver(ground);
   for (const b of ground) drawVehicle(b);
   drawCrossings();
   if (st.magnetT > 0 && st.player) { // the magnet's pulse
@@ -4953,7 +4962,7 @@ function drawWorld() {
   drawTunnels();
   if (st.lanterns.length) drawLanterns();
   for (const b of air) { drawShadow(b); }
-  air.sort((a: Loose, b: Loose) => a.z - b.z);
+  air.sort((a: Loose, b: Loose) => a.z - b.z); trailerOver(air);
   for (const b of air) drawVehicle(b);
   for (const r of st.rockets || []) drawRocket(r);
   if (st.farmers) drawFarmers(st.farmers);
@@ -5287,10 +5296,10 @@ function carDesc(id: Loose) {
 // draws a player's model at a screen point (the garage's thumbnails)
 function drawModelAt(id: Loose, sx: Loose, sy: Loose, fitW: Loose) {
   const saveCam = { x: cam.x, y: cam.y, zoom: cam.zoom }, saveDraw = { x: camDraw.x, y: camDraw.y }, saveVP = VP;
-  const bodies = mkPlayerBodies(id, 0, 0, 0), total = bodies.reduce((a: Loose, b: Loose) => a + b.hl * 2, 0) + 4;
-  const zoom = Math.min(1.1, fitW / total), shift = bodies.length > 1 ? (bodies[1].hl) : 0;
+  const bodies = mkPlayerBodies(id, 0, 0, 0), front = bodies[0].hl, last = bodies[bodies.length - 1], rear = last.x - last.hl;
+  const zoom = Math.min(1.1, fitW / (front - rear + 4)), shift = -(front + rear) / 2;
   cam.zoom = zoom; camDraw.x = -(sx - W / 2) / zoom - shift; camDraw.y = -(sy - H / 2) / zoom; VP = [sx, sy - 160];
-  for (const b of bodies.slice().reverse()) { const gg = up.gear[id] || {}; b.gear = { bullbar: gg.bullbar, armor: gg.armor, dynamite: gg.dynamite, rocket: gg.rocket }; drawVehicle(b); }
+  for (const b of bodies) { const gg = up.gear[id] || {}; b.gear = { bullbar: gg.bullbar, armor: gg.armor, dynamite: gg.dynamite, rocket: gg.rocket }; drawVehicle(b); }
   cam.x = saveCam.x; cam.y = saveCam.y; cam.zoom = saveCam.zoom; camDraw.x = saveDraw.x; camDraw.y = saveDraw.y; VP = saveVP;
 }
 
@@ -5447,7 +5456,7 @@ const scenes: Loose = {
         const p = P(b.x, b.y + b.hl + 14, 0); text(eq ? 'Tout équipée' : MODELS[id].name, p[0], p[1], 16, '#1b1530', 'center', 'bold');
       });
       const semi = mkPlayerBodies('semi', 160, 110, 0);
-      for (const b of semi.slice().reverse()) { drawShadow(b); drawVehicle(b); }
+      for (const b of semi) { drawShadow(b); drawVehicle(b); }
       { const p = P(110, 140, 0); text('Semi-remorque', p[0], p[1], 16, '#1b1530', 'center', 'bold'); }
       drawRocket({ x: 330, y: 110, z: 20, a: 0 });
       { // a burning wreck, its flames and smoke as they look in play

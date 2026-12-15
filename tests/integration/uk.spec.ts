@@ -98,3 +98,17 @@ test('the United Kingdom is painted with its own vehicles, and France keeps hers
   expect(Math.abs(fr[0]! - fr[2]!)).toBeLessThan(60); // a white one
   expect(errors).toEqual([]);
 });
+
+test('the painted loch monster opens its whirlpool, sweeps and leaves the road dry', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  await openUkLevel(page, 4); await page.waitForTimeout(400); // the pictures
+  const blue = await page.evaluate(() => {
+    const g = window.game!, st = g.state as any, cam = g.cam as any, c = document.querySelector('canvas')!;
+    st.bodies = [st.player]; st.phase = 'crash'; st.crashed = true; st.countdown = 60;
+    const road = () => { cam.x = 0; cam.y = 0; cam.zoom = 1; st.shake = 0; st.parts = []; g.step(0, true); const d = c.getContext('2d')!.getImageData(Math.round(c.width / 2 - 12), Math.round(c.height / 2 + 25), 24, 24).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i + 2]! - d[i]!; return n / (d.length / 4); };
+    const out = [road()]; st.nessie = { t: 0, a0: -Math.PI / 2, a: -Math.PI / 2, hit: new Set() };
+    g.step(60, true); out.push(road()); for (let i = 0; i < 600 && st.nessie; i++) g.step(1, true); out.push(road()); return out;
+  });
+  expect(blue[1]!).toBeGreaterThan(blue[0]! + 60); expect(Math.abs(blue[2]! - blue[0]!)).toBeLessThan(15);
+  expect(errors).toEqual([]);
+});

@@ -2478,8 +2478,11 @@ function drawNessie(ns: Loose) {
   const g = '#2f9e83', gd = '#16584a', gl = '#6fd6b5', spot = '#1f7a66', foam = 'rgba(235,250,255,0.85)';
   // the pool it comes out of: deep water, a lighter rim, ripples running out
   const w0 = P(0, 0, 0), R = Math.max(0.3, up);
+  if (artOn()) flatPicture('nessie-water', 0, 0, 0, 175 * Math.min(1, up * 3), 175 * Math.min(1, up * 3), ns.t * 1.2);
+  else {
   ctx.fillStyle = 'rgba(16,58,88,0.85)'; ctx.beginPath(); ctx.ellipse(w0[0], w0[1], 78 * z * R, 54 * z * R, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = 'rgba(40,110,150,0.7)'; ctx.beginPath(); ctx.ellipse(w0[0] - 6 * z, w0[1] - 5 * z, 56 * z * R, 36 * z * R, 0, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.lineWidth = 2 * z;
   for (const k of [0, 0.5]) {
     const f = (ns.t * 0.7 + k) % 1; ctx.strokeStyle = `rgba(200,235,255,${0.55 * (1 - f)})`;
@@ -2488,6 +2491,8 @@ function drawNessie(ns: Loose) {
   // a wake of foam along the road beside the body, on the side it comes from
   ctx.fillStyle = 'rgba(230,245,255,0.5)';
   for (let k = 1; k < 9; k++) { const [x, y] = at(L * k / 9, 22 + (k % 3) * 4), q = P(x, y, 0.5); ctx.beginPath(); ctx.ellipse(q[0], q[1], 9 * z * up + 0.1, 4 * z * up + 0.1, a, 0, Math.PI * 2); ctx.fill(); }
+  if (artOn()) paintNessie(ns, a, up);
+  else {
   // the humps: each an arch of round body, foam where it meets the water
   const humps = 4, span = (L - 110) / humps;
   for (let k = 0; k < humps; k++) {
@@ -2521,13 +2526,32 @@ function drawNessie(ns: Loose) {
     blob(hb, oval(2, 9 * sd, 4.5, 3.5, 8), hz + 2.5, '#fff4c2'); blob(hb, oval(3, 9.5 * sd, 2, 2, 6), hz + 3, '#1d1a26'); // the eyes
     blob(hb, oval(19, 3.5 * sd, 1.4, 1, 6), hz + 1.5, '#0e3b31'); // the nostrils
   }
+  }
   // spray thrown up where it cuts through, on the side it sweeps toward
   for (let k = 0; k < 10; k++) {
     const rr = 50 + ((k * 97 + Math.floor(ns.t * 12) * 31) % 100) / 100 * (L - 60), [x, y] = at(rr, -18 - (k % 3) * 7), q = P(x, y, 6 + (k % 4) * 6);
     ctx.fillStyle = k % 2 ? 'rgba(220,242,255,0.75)' : 'rgba(170,215,245,0.6)'; ctx.beginPath(); ctx.arc(q[0], q[1], (2 + (k % 3)) * z * up + 0.1, 0, Math.PI * 2); ctx.fill();
   }
 }
+/** The monster's picture: it slides out of its whirlpool head first, its body waving, its paddles beating, and back in when it dives. */
+function paintNessie(ns: Loose, a: number, up: number) {
+  const im = ART.nessie, fl = ART['nessie-flipper'], L = tune.nessie_len + 30, n = up < 1 ? 180 : 80, wid = tune.nessie_width * 1.25, h = 14, back = (1 - up) * L, p = P(0, 0, h), k = cam.zoom * (1 + h * cam.zoom * tune.persp);
+  const sway = (u: number) => Math.sin(ns.t * 6 - u * 0.028) * 9 * (1 - u / L * 0.6); // the neck and head steadier than the tail
+  const body = () => { for (let i = 0; i < n; i++) { const u = L * i / n; if (u < back) continue; const w = wid * (back ? Math.min(1, 0.25 + (u - back) / 55) : 1); // thinner where it comes up out of the deep
+    ctx.drawImage(im, im.width * i / n, 0, im.width / n, im.height, u - back, sway(u) - w / 2, L / n + 0.6, w); } };
+  ctx.save(); ctx.translate(p[0], p[1]);
+  ctx.save(); ctx.translate(-9 * k, 12 * k); ctx.rotate(a); ctx.scale(k, k); ctx.globalAlpha = 0.3; ctx.strokeStyle = '#120b2a'; ctx.lineWidth = wid * 0.7; ctx.lineCap = 'round'; ctx.beginPath(); // its shadow
+  for (let i = 0; i <= 20; i++) { const u = back + (L * 0.95 - back) * i / 20; ctx.lineTo(u - back, sway(u)); }
+  if (up > 0.1) ctx.stroke(); ctx.restore();
+  ctx.rotate(a); ctx.scale(k, k);
+  for (const u of [L * 0.3, L * 0.66]) for (const sd of [1, -1]) {
+    if (u - back < 20) continue; // still under water
+    ctx.save(); ctx.translate(u - back, sway(u) + sd * wid * 0.26); ctx.scale(1, sd); ctx.rotate(0.45 + Math.sin(ns.t * 6 + u) * 0.4); ctx.drawImage(fl, -18, 0, 36, 36 * fl.height / fl.width); ctx.restore();
+  }
+  body(); ctx.restore();
+}
 function nessieIcon(x: number, y: number, k: number) { // three humps and a horned head over a wave, outlined
+  if (artIcon('nessie', x, y, k)) return;
   ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const body = () => {
@@ -2680,6 +2704,7 @@ const MONUMENT_NAME: Loose = { eiffel: 'LA TOUR EIFFEL', bigben: 'BIG BEN', pago
 function drawBigBen(c: Loose) {
   const Hm = tune.bigben_height, th = c.theta, cs = Math.cos(th), sn = Math.sin(th), z = cam.zoom;
   const at = (h: number, ox: number) => [c.x + ox, c.y + c.dir * h * sn, Math.max(0, h * cs)];
+  if (artOn()) { if (!c.fallen) beam([c.x - 40, c.y, 0], [c.x + 40, c.y, 0], 20, '#6c6253'); return linePicture('bigben', h => at(h, 0), 0, Hm, 62, 40); }
   const stone = '#d9c08a', light = '#ecd9a8', dark = '#a88a52', slate = '#4f6b66', slateL = '#7a9a92', gold = '#e0b13a', W2 = 26;
   const shaft = (h0: number, h1: number, w: number, col: string) => { const n = Math.max(1, Math.round((h1 - h0) / 12)); for (let i = 0; i < n; i++) beam(at(h0 + (h1 - h0) * i / n, 0), at(h0 + (h1 - h0) * (i + 1) / n, 0), w, col); };
   if (!c.fallen) beam([c.x - 40, c.y, 0], [c.x + 40, c.y, 0], 20, '#6c6253'); // the base
@@ -2982,18 +3007,19 @@ function prism(pts: Loose, h0: Loose, h1: Loose, top: Loose, side: Loose, window
   if (top) poly(r, top); // no top: something drawn over it covers it anyway
   return r;
 }
-const STRIPS = new Map<string, HTMLCanvasElement>(), WINDOW_ART: ArtName[] = ['window-shutters', 'window-balcony', 'window-wide', 'window-flowers'];
+const STRIPS = new Map<string, HTMLCanvasElement>(), WINDOW_ART: ArtName[] = ['window-shutters', 'window-balcony', 'window-wide', 'window-flowers'],
+  WINDOW_ART_OF: Loose = { uk: ['uk-window-sash', 'uk-window-bay', 'uk-window-arch', 'uk-window-flowers'] }; // a country's own four, else France's
 /** A floor of n painted windows, in the shade of a wall lit to f (prism's): baked once, then stretched over the floor. night: 0 by day,
  * else which of three ways some of them are lit. */
 function windowStrip(n: number, style: number, f: number, night: number): HTMLCanvasElement {
-  const key = n + '|' + style + '|' + f.toFixed(2) + '|' + night; let cv = STRIPS.get(key); if (cv) return cv;
-  const C = 64, im = ART[WINDOW_ART[style]], s = Math.min(C * 0.84 / im.width, C * 0.84 / im.height);
+  const key = country + '|' + n + '|' + style + '|' + f.toFixed(2) + '|' + night; let cv = STRIPS.get(key); if (cv) return cv;
+  const C = 64, pic: ArtName = (WINDOW_ART_OF[country] || WINDOW_ART)[style], im = ART[pic], s = Math.min(C * 0.84 / im.width, C * 0.84 / im.height);
   cv = document.createElement('canvas'); cv.width = C * n; cv.height = C; const g = cv.getContext('2d')!; g.imageSmoothingQuality = 'high';
   const put = (pic: HTMLImageElement, i: number) => g.drawImage(pic, C * (i + 0.5) - im.width * s / 2, (C - im.height * s) / 2, im.width * s, im.height * s);
   for (let i = 0; i < n; i++) put(im, i);
   g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(20,14,44,${Math.max(0, 0.95 - f)})`; g.fillRect(0, 0, cv.width, C);
   g.globalCompositeOperation = 'source-over';
-  if (night) for (let i = 0; i < n; i++) if (hash01(i, night, 35) < 0.6) put(ART[(WINDOW_ART[style] + '-lit') as ArtName], i);
+  if (night) for (let i = 0; i < n; i++) if (hash01(i, night, 35) < 0.6) put(ART[(pic + '-lit') as ArtName], i);
   STRIPS.set(key, cv); return cv;
 }
 // a rectangle in a body's frame: centre (ox, oy) along/across, size len x wid

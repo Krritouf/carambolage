@@ -98,6 +98,21 @@ import ukAmbulanceUrl from '../assets/art/uk-ambulance.webp';
 import ukTruckUrl from '../assets/art/uk-truck.webp';
 import ukTruckPaintUrl from '../assets/art/uk-truck-paint.webp';
 import ukTrailerUrl from '../assets/art/uk-trailer.webp';
+import bigbenUrl from '../assets/art/bigben.webp';
+import nessieUrl from '../assets/art/nessie.webp';
+import nessieFlipperUrl from '../assets/art/nessie-flipper.webp';
+import nessieWaterUrl from '../assets/art/nessie-water.webp';
+import iconPubUrl from '../assets/art/icon-pub.webp';
+import iconSalonUrl from '../assets/art/icon-salon.webp';
+import iconNessieUrl from '../assets/art/icon-nessie.webp';
+import ukWindowSashUrl from '../assets/art/uk-window-sash.webp';
+import ukWindowBayUrl from '../assets/art/uk-window-bay.webp';
+import ukWindowArchUrl from '../assets/art/uk-window-arch.webp';
+import ukWindowFlowersUrl from '../assets/art/uk-window-flowers.webp';
+import ukWindowSashLitUrl from '../assets/art/uk-window-sash-lit.webp';
+import ukWindowBayLitUrl from '../assets/art/uk-window-bay-lit.webp';
+import ukWindowArchLitUrl from '../assets/art/uk-window-arch-lit.webp';
+import ukWindowFlowersLitUrl from '../assets/art/uk-window-flowers-lit.webp';
 
 const URLS = {
   car: carUrl, 'car-paint': carPaintUrl, taxi: taxiUrl, bus: busUrl, tanker: tankerUrl, fire: fireUrl, asphalt: asphaltUrl, roof: roofUrl,
@@ -166,6 +181,21 @@ const URLS = {
   'uk-truck': ukTruckUrl,
   'uk-truck-paint': ukTruckPaintUrl,
   'uk-trailer': ukTrailerUrl,
+  'bigben': bigbenUrl,
+  'nessie': nessieUrl,
+  'nessie-flipper': nessieFlipperUrl,
+  'nessie-water': nessieWaterUrl,
+  'icon-pub': iconPubUrl,
+  'icon-salon': iconSalonUrl,
+  'icon-nessie': iconNessieUrl,
+  'uk-window-sash': ukWindowSashUrl,
+  'uk-window-bay': ukWindowBayUrl,
+  'uk-window-arch': ukWindowArchUrl,
+  'uk-window-flowers': ukWindowFlowersUrl,
+  'uk-window-sash-lit': ukWindowSashLitUrl,
+  'uk-window-bay-lit': ukWindowBayLitUrl,
+  'uk-window-arch-lit': ukWindowArchLitUrl,
+  'uk-window-flowers-lit': ukWindowFlowersLitUrl,
   ambulance: ambulanceUrl,
   moto: motoUrl,
   pavement: pavementUrl,

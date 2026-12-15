@@ -2,7 +2,7 @@
 Run from carambolage/: python tools/brand/midjourney.py (needs Pillow and numpy). Sizes in world units are KINDS' in src/main.ts."""
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageFilter
 
 SRC, OUT = Path('../assets/midjourney'), Path('assets/art')
 PX, PAD = 4, 6  # pixels a world unit; room round the body, SPRITE_PAD in main.ts
@@ -10,7 +10,7 @@ VEHICLES = {'car': (42, 21), 'taxi': (43, 21), 'bus': (112, 30), 'tanker': (96, 
             'sport': (46, 23), 'van': (54, 26), 'tractor': (50, 30), 'trailer': (112, 30), 'police': (44, 21), 'ambulance': (56, 25), 'truck': (92, 30), 'moto': (30, 12), 'farmtractor': (56, 40), 'convoy': (133, 40)}
 FILES = {'farmtractor': 'farm-tractor', 'eiffel': 'effeil'}  # the pictures named otherwise
 PAINT = {'car': 0, 'sport': 0, 'van': 0, 'tractor': 0.5, 'truck': 0.7, 'farmtractor': 0}  # white vehicles the game tints: from what share of the length on (the cab alone)
-UK = ['car', 'taxi', 'bus', 'police', 'ambulance', 'truck']  # the United Kingdom's own, uk-*.png, the same sizes
+UK = ['car', 'taxi', 'bus', 'police', 'ambulance', 'truck', 'trailer']  # the United Kingdom's own, uk-*.png, the same sizes
 ITEMS = ['tank', 'ac', 'solar', 'garden', 'skylight', 'chimney']  # the sheets, left to right, top to bottom
 GEAR, WINDOWS = ['bullbar', 'armor', 'dynamite', 'rocket'], ['shutters', 'balcony', 'wide', 'flowers']
 
@@ -65,21 +65,6 @@ def vehicle(name, length, width):
 
 
 
-def uk_trailer(trailer):
-    """The trailer's picture with the Union Jack over its roof, under its own ribs and light: until a uk-trailer.png comes."""
-    w, h = trailer.size; k = 4; x0, y0, x1, y1 = [v * k for v in (PAD * PX + 8, PAD * PX + 6, w - PAD * PX - 8, h - PAD * PX - 6)]
-    flag = Image.new('RGB', (w * k, h * k), (31, 58, 138)); d = ImageDraw.Draw(flag); u = (y1 - y0) / 30; cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    for color, wide, cross in (((248, 249, 250), 6, 10), ((214, 34, 42), 2, 6)):
-        for a, b in (((x0, y0), (x1, y1)), ((x0, y1), (x1, y0))): d.line([a, b], fill=color, width=round(wide * u))
-        if color[0] > 240:
-            d.rectangle((x0, cy - cross / 2 * u, x1, cy + cross / 2 * u), fill=color); d.rectangle((cx - cross / 2 * u, y0, cx + cross / 2 * u, y1), fill=color)
-    for box in ((x0, cy - 3 * u, x1, cy + 3 * u), (cx - 3 * u, y0, cx + 3 * u, y1)): d.rectangle(box, fill=(214, 34, 42))
-    flag = np.asarray(flag.resize((w, h), Image.LANCZOS)).astype(float); p = np.asarray(trailer).astype(float)
-    grey = p[..., :3].max(-1); light = np.clip(grey / 215, 0.35, 1.12)[..., None]; mask = np.zeros((h, w, 1)); mask[y0 // k:y1 // k, x0 // k:x1 // k] = 1
-    p[..., :3] = np.clip(p[..., :3] * (1 - mask) + flag * light * mask, 0, 255)
-    return Image.fromarray(p.astype('uint8'), 'RGBA')
-
-
 def paint_of(car, start):
     """The car's white paint alone (the grey pixels: not the glass, not the lamps), for the game to tint."""
     p = np.asarray(car).astype(float); hi, lo = p[..., :3].max(-1), p[..., :3].min(-1)
@@ -89,8 +74,8 @@ def paint_of(car, start):
     return Image.fromarray(p.astype('uint8'), 'RGBA')
 
 
-def whole(name, size, turn=False):
-    im = cut_out(FILES.get(name, name) + '.png'); im = im.crop(im.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
+def whole(name, size, turn=False, solid=40):  # solid: how opaque an edge must be; 128 where faint specks of the background are left
+    im = cut_out(FILES.get(name, name) + '.png'); im = im.crop(im.getchannel('A').point(lambda v: 255 if v > solid else 0).getbbox())
     if name == 'eiffel':  # the pink left in the gaps of its lattice: iron has no more blue than green, its windows do
         p = np.asarray(im).copy(); iron = p[..., 2] <= p[..., 0]; p[..., 2] = np.where(iron, np.minimum(p[..., 2], p[..., 1]), p[..., 2]); im = Image.fromarray(p, 'RGBA')
     if turn: im = im.transpose(Image.Transpose.ROTATE_90)
@@ -116,12 +101,13 @@ def split(sheet_name, names, prefix, size):
         if not name: continue
         one = sheet.crop(box); one = one.crop(one.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
         one.thumbnail((size, size), Image.LANCZOS); save(one, prefix + name)
-        if prefix == 'window-':  # at night: the blue glass turned to lamplight
+        if 'window-' in prefix:  # at night: the blue glass turned to lamplight
             p = np.asarray(one).astype(float); lit = np.clip((p[..., 2] - p[..., 0] - 30) / 40, 0, 1) * (p[..., 0] < 75)
             if name == 'shutters': w = lit.shape[1]; lit[:, :int(w * 0.27)] = 0; lit[:, int(w * 0.73):] = 0  # the shutters are blue too
+            if name == 'bay': lit[:int(len(lit) * 0.26)] = 0  # its slate roof
             glow = np.array([255, 206, 96]) * (0.8 + 0.2 * np.clip(p[..., 2:3] / 160, 0, 1))
             p[..., :3] = p[..., :3] * (1 - lit[..., None]) + glow * lit[..., None]
-            save(Image.fromarray(np.clip(p, 0, 255).astype('uint8'), 'RGBA'), f'window-{name}-lit')
+            save(Image.fromarray(np.clip(p, 0, 255).astype('uint8'), 'RGBA'), f'{prefix}{name}-lit')
 
 
 def items():
@@ -155,8 +141,9 @@ cut = {k: vehicle(k, *size) for k, size in VEHICLES.items()}
 for k, start in PAINT.items(): save(paint_of(cut[k], start), k + '-paint')
 cut |= {'uk-' + k: vehicle('uk-' + k, *VEHICLES[k]) for k in UK}
 for k, start in {'uk-car': 0, 'uk-truck': 0.74}.items(): save(paint_of(cut[k], start), k + '-paint')
-save(uk_trailer(cut['trailer']), 'uk-trailer')
 whole('eiffel', 960); whole('arc-roof', 400); whole('arc-front', 400); whole('arc-ruin', 480); whole('ruin', 640); whole('ruin-2', 640); split('roof-damage.png', DAMAGE, 'damage-', 200); whole('crane-lattice', 420, turn=True); split('crane-parts.png', CRANE, 'crane-', 120)
+for name, size in (('bigben', 960), ('nessie', 900), ('nessie-flipper', 128), ('nessie-water', 480)): whole(name, size, solid=128)
+split('uk-icons.png', ['pub', 'salon', 'nessie'], 'icon-', 128); split('uk-windows.png', ['sash', 'bay', 'arch', 'flowers'], 'uk-window-', 96)
 whole('trex', 720); whole('trex-foot', 128)
 split('props.png', PROPS, 'prop-', 160); split('flames.png', '1234', 'flame-', 110); split('smoke.png', '1234', 'smoke-', 110); whole('island', 640)
 split('upgrade-icons.png', UPGRADES, 'icon-', 128); split('gadget-icons.png', GADGETS, 'icon-', 128); split('shop-icons.png', SHOPS, 'icon-', 128)

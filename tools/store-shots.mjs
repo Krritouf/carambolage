@@ -48,33 +48,33 @@ for (const lang of LANGS) {
   await scene(lang, 1, 'pays', 'scene=countries', () => { const g = window.game; for (let i = 0; i < 4; i++) { g.press('ArrowRight'); g.step(2); } g.step(60); });
   // 2. a pile-up in France: the crash, then a rocket and the dynamite
   await scene(lang, 2, 'carambolage', 'scene=play&country=fr&level=7&seed=3', new Function(`
-    const g = window.game, st = g.state, crash = ${CRASH}; crash(g, st, 2);
-    g.step(70, false); g.press('KeyF'); g.step(60, false); g.press('Space'); g.step(150);
+    const g = window.game, st = g.state, crash = ${CRASH}, look = ${LOOK}; crash(g, st, 2);
+    g.step(70, false); g.press('KeyF'); g.step(60, false); g.press('Space'); g.step(150, false); look(g, st, 0, 0, g.cam.zoom * 1.7);
     return { damage: Math.round(st.damage) };`));
   // 3. the T-Rex walking into the pile-up, crushing what is in its way (the camera on it)
   await scene(lang, 3, 't-rex', 'scene=play&country=fr&level=10&seed=4', new Function(`
     const g = window.game, st = g.state, crash = ${CRASH}, look = ${LOOK}; crash(g, st, 0);
     g.step(20, false); g.press('KeyT'); g.step(2, false);
     for (let i = 0; i < 1500 && st.trex && st.trex.x > 260; i++) g.step(1, false); // till it reaches the pile-up
-    g.step(1, false); look(g, st, st.trex ? st.trex.x - 120 : 0, 0); return { trex: !!st.trex, damage: Math.round(st.damage) };`));
+    g.step(1, false); look(g, st, st.trex ? st.trex.x - 60 : 0, 0, g.cam.zoom * 2.2); return { trex: !!st.trex, damage: Math.round(st.damage) };`));
   // 4. Japan: Kaminari-Go and the T-Rex in their bout of giants over the pile-up (the camera on them)
   await scene(lang, 4, 'japon', 'scene=play&country=jp&level=10&seed=7', new Function(`
     const g = window.game, st = g.state, crash = ${CRASH}, look = ${LOOK}; crash(g, st, 0);
     g.step(20, false); g.press('KeyC'); g.press('KeyT'); g.step(1, false); let n = 0;
     while (n++ < 3000 && !(st.sumo && st.sumo.t > 1.6)) g.step(1, false);
-    g.step(1, false); look(g, st, st.sumo ? st.sumo.cx : 0, 0, g.cam.zoom * 1.5); return { sumo: !!st.sumo, damage: Math.round(st.damage) };`));
+    g.step(1, false); look(g, st, st.sumo ? st.sumo.cx : 0, 0, g.cam.zoom * 2.3); return { sumo: !!st.sumo, damage: Math.round(st.damage) };`));
   // 5. the United States: the tornado lifting the pile-up, by day near a level crossing
   await scene(lang, 5, 'etats-unis', 'scene=play&country=us&level=6&seed=7', new Function(`
     const g = window.game, st = g.state, crash = ${CRASH}, look = ${LOOK}; crash(g, st, 0);
     g.step(20, false); g.press('KeyC'); g.step(1, false); let n = 0;
     while (n++ < 3000 && st.twister && !(st.twister.carried.length > 8)) g.step(1, false);
-    g.step(1, false); look(g, st, st.twister ? st.twister.x : 0, 0, g.cam.zoom * 1.5); return { carried: st.twister && st.twister.carried.length, damage: Math.round(st.damage) };`));
+    g.step(1, false); look(g, st, st.twister ? st.twister.x : 0, 0, g.cam.zoom * 2); return { carried: st.twister && st.twister.carried.length, damage: Math.round(st.damage) };`));
   // 6. Brazil: the T-Rex dancing on the carnival float through the pile-up
   await scene(lang, 6, 'bresil', 'scene=play&country=br&level=4&seed=7', new Function(`
     const g = window.game, st = g.state, crash = ${CRASH}, look = ${LOOK}; crash(g, st, 0);
     g.step(20, false); g.press('KeyC'); g.press('KeyT'); g.step(1, false); let n = 0;
     while (n++ < 3000 && st.carnaval && !(st.rideRex && st.rideRex.t > 0.8)) g.step(1, false);
-    g.step(1, false); look(g, st, st.carnaval ? st.carnaval.x - 220 : 0, 0, g.cam.zoom * 1.3); return { ride: !!st.rideRex, damage: Math.round(st.damage) };`));
+    g.step(1, false); look(g, st, st.carnaval ? st.carnaval.x - 40 : 0, 0, g.cam.zoom * 2.4); return { ride: !!st.rideRex, damage: Math.round(st.damage) };`));
   // 7. the garage's gadgets, in France
   await scene(lang, 7, 'garage', 'scene=garage&country=fr', () => { const g = window.game; g.press('ArrowRight'); g.step(20); });
 }

@@ -133,3 +133,25 @@ test('on the roundabout every lane gets round, the inner one too, long vehicles 
   });
   expect(lanes).toEqual([-13, -12, -11, -10, 10, 11, 12, 13]); // both ways, lanes 0 to 3
 });
+
+test('level 4 is painted: each picture replaces its drawn vehicle at every damage stage, and a car keeps its own colour', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  await openLevel(page, 4);
+  await page.waitForTimeout(300); // the pictures decode
+  const r = await page.evaluate(() => {
+    const g = window.game!, st = g.state as any, cam = g.cam as any, cv = document.getElementById('game') as HTMLCanvasElement, c = cv.getContext('2d')!;
+    const some = (kind: string) => st.bodies.find((b: any) => b.ai && b.kind === kind);
+    const kinds = ['car', 'taxi', 'bus', 'tanker', 'fire'], models = kinds.map(some);
+    const shot = (b: any, f: number, art: boolean) => {
+      st.lv.art = art; st.shake = 0; st.bodies = [{ ...b, x: 0, y: 0, a: 0, z: 0, roll: 0, color: '#e02020', dmg: b.value * f, fuse: b.kind === 'tanker' ? 0.1 : 0 }];
+      cam.x = 0; cam.y = 0; cam.zoom = 2; g.step(0, true);
+      return [...c.getImageData(cv.width / 2 - 20, cv.height / 2 - 10, 40, 20).data];
+    };
+    const same: string[] = [];
+    kinds.forEach((k, i) => { for (const f of [0, 0.25, 0.5, 0.75, 1]) if (shot(models[i], f, true).join() === shot(models[i], f, false).join()) same.push(k + ' ' + f); });
+    return { same, roof: shot(models[0], 0, true).slice((10 * 40 + 18) * 4, (10 * 40 + 18) * 4 + 3) }; // the red car's roof
+  });
+  expect(errors).toEqual([]);
+  expect(r.same).toEqual([]);
+  expect(r.roof[0]).toBeGreaterThan(150); expect(r.roof[1]).toBeLessThan(80);
+});

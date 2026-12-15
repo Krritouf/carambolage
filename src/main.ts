@@ -4,6 +4,7 @@
 // This file holds the page: screen, input, the world and its physics, drawing, HUD, garage, scenes
 // and the loop. Pure rules are in game/, the values in data/ (config.ts), the sound in audio.ts.
 
+import { ART, artFill, artReady, type ArtName } from './art';
 import { CONFIG, LEVELS_BY, tune } from './config';
 import { crunch, engineSound, isMuted, setMuted, startAudio, tone } from './audio';
 import { rng, setSeed, vr } from './game/random';
@@ -3797,11 +3798,35 @@ function vehicleDamage(b: Loose, f: number, L: number, Wd: number) {
 const SPRITES = new Map<string, Loose>();
 let SPRITE_REC: Loose[] | null = null, spriteScale = 0;
 const SPRITE_PAD = 6, SPRITE_MAX = 300; // world units round the body (wheels, bars); sprites kept before the cache starts again
+/** Whether the level being shown uses the painted pictures (art.ts) in place of the drawn shapes. */
+const artOn = () => !!(state && state.lv.art) && artReady();
+const ART_VEHICLES = new Set(['car', 'taxi', 'bus', 'tanker', 'fire']);
+const artVehicle = (b: Loose) => ART_VEHICLES.has(b.kind) && artOn();
+/** A vehicle's picture into its sprite, in place of drawVehicleShapes: a car's paint tinted, then the damage over it. */
+function drawArtVehicle(b: Loose, stage: number) {
+  const L = b.hl * 2, Wd = b.hw * 2, h = b.height * 0.6; // h: the height drawVehicle copies the sprite at, so the lamps lie on it
+  const fill = (color: string, alpha: number) => { ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; };
+  ctx.imageSmoothingQuality = 'high';
+  if (b.kind === 'car') { // the paint first: white times the colour; then the rest of the car under it
+    ctx.drawImage(ART['car-paint'], 0, 0, W, H);
+    ctx.globalCompositeOperation = 'multiply'; fill(b.color, 1);
+    ctx.globalCompositeOperation = 'destination-in'; ctx.drawImage(ART['car-paint'], 0, 0, W, H);
+    ctx.globalCompositeOperation = 'destination-over';
+  }
+  ctx.drawImage(ART[b.kind as ArtName], 0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-atop'; // from here on, only over the vehicle itself
+  if (stage) fill(stage >= 4 ? '#241f22' : '#2a2230', stage >= 4 ? 0.78 : stage * 0.12);
+  vehicleDamage(b, stage / 4, L, Wd);
+  if (b.crushed) treadMarks(b, L, Wd);
+  ctx.globalCompositeOperation = 'source-over';
+  if (b.kind === 'car' || b.kind === 'taxi') for (const sd of [1, -1]) SPRITE_REC!.push({ t: 'brake', ox: -L * 0.46, oy: sd * Wd * 0.31, len: 3, wid: 5, h });
+  if (b.kind === 'fire') SPRITE_REC!.push({ t: 'siren', ox: L * 0.327, wid: Wd * 0.7, h: h - 3.1 });
+}
 /** The sprite for b's look at a wear stage (0 to 3, 4 a wreck), drawn the first time it is asked for. */
 function vehicleSprite(b: Loose, stage: number) {
   const S = Math.min(3, Math.max(1.5, Math.ceil(baseR * 1.6 * 2) / 2)); // pixels a world unit: sharp up close, capped for a phone's memory
   if (S !== spriteScale) { SPRITES.clear(); spriteScale = S; }
-  const key = country + '|' + b.kind + '|' + b.color + '|' + (b.kind === 'car' && (country === 'jp' || country === 'us' || country === 'br') ? b.id % 6 : b.id % 2) + '|' + (b.crushed ? 'c' : '') + (b.look ?? '') + '|' + (b.rider || '') + '|' + (b.stripe || '') + '|' + (b.wide ? 1 : 0) + '|' + stage;
+  const key = country + '|' + b.kind + '|' + b.color + '|' + (b.kind === 'car' && (country === 'jp' || country === 'us' || country === 'br') ? b.id % 6 : b.id % 2) + '|' + (b.crushed ? 'c' : '') + (b.look ?? '') + '|' + (b.rider || '') + '|' + (b.stripe || '') + '|' + (b.wide ? 1 : 0) + '|' + stage + (artVehicle(b) ? '|art' : '');
   let sp = SPRITES.get(key); if (sp) return sp;
   if (SPRITES.size >= SPRITE_MAX) SPRITES.clear();
   const cw = Math.ceil((b.hl * 2 + SPRITE_PAD * 2) * S), ch = Math.ceil((b.hw * 2 + SPRITE_PAD * 2) * S);
@@ -3810,7 +3835,7 @@ function vehicleSprite(b: Loose, stage: number) {
   const fb = { ...b, x: 0, y: 0, a: 0, z: 0, roll: 0, braking: false, fuse: 0, dent: 137 + (b.id % 2) * 389, dmg: stage >= 4 ? b.value : b.value * stage / 4 }; // two damage patterns a look
   ctx = cv.getContext('2d')!; W = cw; H = ch; cam.zoom = S; camDraw.x = 0; camDraw.y = 0; VP = [cw / 2, ch / 2]; PERSP = 0;
   SPRITE_REC = [];
-  try { drawVehicleShapes(fb); } finally {
+  try { if (artVehicle(b)) drawArtVehicle(fb, stage); else drawVehicleShapes(fb); } finally {
     sp = { cv, cw, ch, live: SPRITE_REC }; SPRITE_REC = null;
     ctx = keep.ctx; W = keep.W; H = keep.H; cam.zoom = keep.zoom; camDraw.x = keep.x; camDraw.y = keep.y; VP = keep.VP; PERSP = null;
   }
@@ -3818,7 +3843,7 @@ function vehicleSprite(b: Loose, stage: number) {
 }
 /** Draws a vehicle: a copy of its sprite, or shape by shape for the ones a sprite cannot hold. */
 function drawVehicle(b: Loose) {
-  if (b.kind === 'player' || b.gear || b.fuse > 0) return drawVehicleShapes(b);
+  if (b.kind === 'player' || b.gear || (b.fuse > 0 && !artVehicle(b))) return drawVehicleShapes(b);
   const f = Math.min(1, b.dmg / b.value), stage = wearStage(f);
   const sp = vehicleSprite(b, stage), hm = b.z + (b.height || 20) * 0.6, p = P(b.x, b.y, hm);
   const k = cam.zoom * (1 + hm * cam.zoom * tune.persp) / spriteScale, rollK = Math.max(0.25, Math.abs(Math.cos(b.roll)));
@@ -3827,6 +3852,7 @@ function drawVehicle(b: Loose) {
     if (r.t === 'siren') sirenLamps(b, r.ox, r.wid * rollK, r.h);
     else if (b.braking) flat(b, r.ox, r.oy * rollK, r.len, r.wid * rollK, b.z + r.h, '#ff1e1e');
   }
+  if (b.fuse > 0 && Math.floor(b.fuse * 16) % 2 === 0) flat(b, -b.hl * 0.18, b.hw * 0.38 * rollK, 12, 10 * rollK, hm, '#fff3bf'); // a painted tanker's hazard plate, flashing on a lit fuse
 }
 function drawVehicleShapes(b: Loose) {
   const f = Math.min(1, b.dmg / b.value), wreck = f >= 1;
@@ -4236,6 +4262,10 @@ function drawBuilding(S: Loose) {
   const ins = 6, x0 = S.x - S.hl + ins, x1 = S.x + S.hl - ins, y0 = S.y - S.hw + ins, y1 = S.y + S.hw - ins;
   roofAt(ins, shade(S.color, 0.92));
   poly([[x0, y0], [x1, y0], [x1, y0 + 6], [x0 + 6, y0 + 6], [x0 + 6, y1], [x0, y1]].map((q: Loose) => P(q[0], q[1], S.h + 0.1)), shade(S.color, 0.78));
+  if (artOn()) { // gravel and seams over the building's colour, held to the roof
+    const p = P(x0, y0, S.h + 0.1), k = cam.zoom * (1 + S.h * cam.zoom * tune.persp);
+    ctx.save(); ctx.translate(p[0], p[1]); ctx.scale(k, k); artFill(ctx, 'roof', 130, 0, 0, x1 - x0, y1 - y0); ctx.restore();
+  }
   drawRoofTop(S, x0 + 6, y0 + 6, x1, y1);
   return r;
 }
@@ -4287,7 +4317,7 @@ function drawRoofTop(S: Loose, x0: number, y0: number, x1: number, y1: number) {
     const rows = Math.min(3, Math.max(1, Math.floor((d * 0.6) / 16))), pw = Math.round(Math.min(w * 0.6, 100) / 10) * 10;
     roofItem('solar|' + rows + '|' + pw, pw / 2 + 1, rows * 8 + 1, 4, (x: number, y: number, z: number) => roofSolar(x, y, z, rows, pw), cx, cy, h);
   } else {
-    roofItem('stairs|' + S.color, 15, 12, 16, (x: number, y: number, z: number) => roofStairs(x, y, z, S.color), cx, cy, h);
+    if (!artOn()) roofItem('stairs|' + S.color, 15, 12, 16, (x: number, y: number, z: number) => roofStairs(x, y, z, S.color), cx, cy, h);
     const [sx, sy] = at(1 - u, 1 - v); roofItem('skylight', 11, 8, 3, roofSkylight, sx, sy, h);
   }
   if (S.ac) roofItem('ac', 15, 11, 10, roofAc, Math.max(x0 + 16, Math.min(x1 - 16, S.x + S.ac[0] * S.hl * 2)), Math.max(y0 + 12, Math.min(y1 - 12, S.y + S.ac[1] * S.hw * 2)), h);
@@ -4324,7 +4354,18 @@ function blitSprite(sp: Loose, x: number, y: number, h: number) {
   const p = P(x, y, h), k = cam.zoom * (1 + h * cam.zoom * tune.persp) / sp.sc;
   ctx.drawImage(sp.cv, p[0] - sp.ax * k, p[1] - sp.ay * k, sp.cw * k, sp.ch * k);
 }
+/** The roof items that have a picture: its name and the room it fits in, in world units (none: the item's own size). */
+const ROOF_ART: Record<string, [ArtName, number?, number?]> = {
+  tank: ['roof-tank', 36, 46], ac: ['roof-ac', 32, 26], solar: ['roof-solar'], garden: ['roof-garden'], skylight: ['roof-skylight', 30, 22], 'fr-chimney': ['roof-chimney', 20, 24],
+};
+/** Draws a roof item's picture centred at (x, y, h), fitted in its room; a wide one (solar panels) repeats across it. */
+function roofPicture([name, w, d]: [ArtName, number?, number?], hx: number, hy: number, x: number, y: number, h: number) {
+  const im = ART[name], rw = w ?? hx * 2, rd = d ?? Math.max(30, hy * 2), s = Math.min(rw / im.width, rd / im.height), iw = im.width * s, n = name === 'roof-solar' ? Math.max(1, Math.floor(rw / iw)) : 1;
+  const k = cam.zoom * (1 + h * cam.zoom * tune.persp);
+  for (let i = 0; i < n; i++) { const p = P(x + (i - (n - 1) / 2) * iw, y, h); ctx.drawImage(im, p[0] - iw * k / 2, p[1] - im.height * s * k / 2, iw * k, im.height * s * k); }
+}
 function roofItem(key: string, hx: number, hy: number, tall: number, draw: (x: number, y: number, h: number) => void, x: number, y: number, h: number) {
+  const pic = artOn() && ROOF_ART[key.split('|')[0]]; if (pic) return roofPicture(pic, hx, hy, x, y, h);
   let sp = ITEMS.get(key);
   if (!sp) { sp = bakeSprite(ITEM_S, hx, hy, tall, draw); ITEMS.set(key, sp); }
   blitSprite(sp, x, y, h);
@@ -4414,6 +4455,11 @@ function drawGround() {
   ctx.fillStyle = '#4b5577';
   ctx.fillRect(-EXT - 800, -rh, 2 * EXT + 1600, rh * 2);
   ctx.fillRect(-APPROACH_HALF, rh - 1, APPROACH_HALF * 2, south + lv.approach + 300 - rh);
+  if (artOn()) { // the same two rectangles, only what is on screen
+    const hw = W / 2 / cam.zoom, hh = H / 2 / cam.zoom, l = camDraw.x - hw, r = camDraw.x + hw, t = camDraw.y - hh, b = camDraw.y + hh;
+    artFill(ctx, 'asphalt', 380, l, Math.max(t, -rh), r, Math.min(b, rh));
+    artFill(ctx, 'asphalt', 380, Math.max(l, -APPROACH_HALF), Math.max(t, rh), Math.min(r, APPROACH_HALF), Math.min(b, south + lv.approach + 299));
+  }
   // curbs
   ctx.fillStyle = '#f8f0d8';
   ctx.fillRect(-EXT - 800, -rh - 3, 2 * EXT + 1600, 3);

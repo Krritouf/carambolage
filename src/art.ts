@@ -1,0 +1,43 @@
+// The painted pictures (Midjourney's, cut by tools/brand/midjourney.py), for the levels with "art": true in data/levels*.json.
+import acUrl from '../assets/art/roof-ac.webp';
+import asphaltUrl from '../assets/art/asphalt.webp';
+import busUrl from '../assets/art/bus.webp';
+import carPaintUrl from '../assets/art/car-paint.webp';
+import carUrl from '../assets/art/car.webp';
+import chimneyUrl from '../assets/art/roof-chimney.webp';
+import fireUrl from '../assets/art/fire.webp';
+import gardenUrl from '../assets/art/roof-garden.webp';
+import roofUrl from '../assets/art/roof.webp';
+import skylightUrl from '../assets/art/roof-skylight.webp';
+import solarUrl from '../assets/art/roof-solar.webp';
+import tankUrl from '../assets/art/roof-tank.webp';
+import tankerUrl from '../assets/art/tanker.webp';
+import taxiUrl from '../assets/art/taxi.webp';
+
+const URLS = {
+  car: carUrl, 'car-paint': carPaintUrl, taxi: taxiUrl, bus: busUrl, tanker: tankerUrl, fire: fireUrl, asphalt: asphaltUrl, roof: roofUrl,
+  'roof-tank': tankUrl, 'roof-ac': acUrl, 'roof-solar': solarUrl, 'roof-garden': gardenUrl, 'roof-skylight': skylightUrl, 'roof-chimney': chimneyUrl,
+};
+/** A picture's name. */
+export type ArtName = keyof typeof URLS;
+/** The pictures by name, loading from the start. */
+export const ART = Object.fromEntries(Object.entries(URLS).map(([k, url]) => { const im = new Image(); im.src = url; return [k, im]; })) as Record<ArtName, HTMLImageElement>;
+let ready = false;
+/** True once every picture can be drawn; until then (or if one fails to load) the game draws its own shapes. */
+export const artReady = (): boolean => ready || (ready = Object.values(ART).every(im => im.complete && im.naturalWidth > 0));
+
+const sheets: Partial<Record<ArtName, HTMLCanvasElement>> = {};
+/** Covers a rectangle with a picture repeated every `size` units from (0, 0), by copies cut at its edges: a canvas pattern
+ * looks the same but made a frame up to six times slower to draw. The sheet holds 2 x 2 repeats, for fewer copies. */
+export function artFill(g: CanvasRenderingContext2D, name: ArtName, size: number, x0: number, y0: number, x1: number, y1: number): void {
+  const im = ART[name], T = size * 2, k = im.width / size;
+  let cv = sheets[name];
+  if (!cv) { // once: a canvas copies faster than the picture itself
+    cv = sheets[name] = document.createElement('canvas'); cv.width = cv.height = im.width * 2;
+    const c = cv.getContext('2d')!; for (const x of [0, 1]) for (const y of [0, 1]) c.drawImage(im, x * im.width, y * im.width);
+  }
+  for (let tx = Math.floor(x0 / T) * T; tx < x1; tx += T) for (let ty = Math.floor(y0 / T) * T; ty < y1; ty += T) {
+    const ax = Math.max(x0, tx), ay = Math.max(y0, ty), w = Math.min(x1, tx + T) - ax, h = Math.min(y1, ty + T) - ay;
+    if (w > 0 && h > 0) g.drawImage(cv, (ax - tx) * k, (ay - ty) * k, w * k, h * k, ax, ay, w, h);
+  }
+}

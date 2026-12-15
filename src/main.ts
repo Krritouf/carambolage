@@ -87,7 +87,7 @@ const shadeByHex = new Map<string, Map<number, string>>();
 function shade(hex: Loose, f: Loose) {
   const q = Math.round(f * 100); let byF = shadeByHex.get(hex); if (!byF) shadeByHex.set(hex, byF = new Map());
   let v = byF.get(q); if (v) return v;
-  const n = parseInt(hex.slice(1), 16);
+  const n = hex[0] === '#' ? parseInt(hex.slice(1), 16) : hex.match(/\d+/g).reduce((t: number, c: string) => t * 256 + +c, 0); // or a colour already shaded, rgb(r,g,b)
   const r = Math.min(255, Math.round(((n >> 16) & 255) * f)), g = Math.min(255, Math.round(((n >> 8) & 255) * f)), b = Math.min(255, Math.round((n & 255) * f));
   v = `rgb(${r},${g},${b})`; byF.set(q, v); return v;
 }
@@ -3286,6 +3286,23 @@ function drawLanterns() {
 }
 /** At night the lanterns light the road under them: a warm glow added on top of the dark (two glows drawn once). */
 const LANTERN_GLOW: HTMLCanvasElement[] = [];
+/** A vehicle's headlights on the road, painted once: two soft beams side by side that widen, fade and end round. The lamps are at its left. */
+let BEAM: HTMLCanvasElement | null = null;
+function headlightBeam() {
+  if (BEAM) return BEAM;
+  const w = 160, h = 96, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d')!, im = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const u = (x + 0.5) / w, v = (y + 0.5) / h * 2 - 1; let a = 0;
+    for (const sd of [-1, 1]) {
+      const half = (0.1 + 0.62 * Math.pow(u, 0.75)) * Math.sqrt(Math.max(0, 1 - Math.pow(u, 5))), d = half ? Math.abs(v - sd * (0.12 + 0.16 * u)) / half : 1;
+      if (d < 1) a += Math.pow(1 - d * d, 1.5) * (0.2 * (1 - u) + 0.14 * (1 - u * u) + 0.3 * Math.exp(-u * 14));
+    }
+    im.data.set([255, 226, 158, Math.min(1, a) * 255], (y * w + x) * 4);
+  }
+  g.putImageData(im, 0, 0);
+  return (BEAM = cv);
+}
 function lanternGlowSprite(white: boolean) {
   const i = white ? 1 : 0; if (LANTERN_GLOW[i]) return LANTERN_GLOW[i];
   const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d')!, gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -4953,11 +4970,13 @@ function drawWorld() {
   if (NIGHT) { // the dark, then headlight beams added on top
     ctx.fillStyle = 'rgba(8,6,32,0.6)'; ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'lighter';
+    const beam = headlightBeam();
     for (const b of ground.concat(air)) {
       if (b.dmg >= b.value) continue;
-      const c = Math.cos(b.a), sn = Math.sin(b.a), fx = b.x + c * b.hl, fy = b.y + sn * b.hl, L = 150 + b.hl, wd = 44 + b.hw;
-      poly([P(fx + sn * b.hw * 0.7, fy - c * b.hw * 0.7, b.z + 6), P(fx + c * L + sn * wd, fy + sn * L - c * wd, 0),
-        P(fx + c * L - sn * wd, fy + sn * L + c * wd, 0), P(fx - sn * b.hw * 0.7, fy + c * b.hw * 0.7, b.z + 6)], 'rgba(255,225,150,0.13)');
+      const c = Math.cos(b.a), sn = Math.sin(b.a), fx = b.x + c * b.hl * 0.9, fy = b.y + sn * b.hl * 0.9, L = 150 + b.hl, wd = 44 + b.hw;
+      const p = P(fx, fy, b.z + 6), q = P(fx + c * L, fy + sn * L, 0), k = wd * 2 * cam.zoom / beam.height;
+      ctx.save(); ctx.transform((q[0] - p[0]) / beam.width, (q[1] - p[1]) / beam.width, -sn * k, c * k, p[0], p[1]);
+      ctx.drawImage(beam, 0, -beam.height / 2); ctx.restore();
     }
     if (st.lanterns.length) lanternGlow();
     ctx.globalCompositeOperation = 'source-over';

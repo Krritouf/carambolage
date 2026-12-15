@@ -25,7 +25,7 @@
 - path: assets/apple-touch-icon.png
   origin: code
   tool: "copy of android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png (192 x 192, made by npm run android:assets): the iPhone home-screen icon"
-- path: assets/art/ # every .webp in it: vehicles, garage gear, roof items, windows, road, pavement, roof grain (level 4 of France)
+- path: assets/art/ # every .webp in it: vehicles, garage gear, T-Rex, bonuses, road objects, roof items, windows, road, pavement, roof grain (level 4 of France)
   origin: ai
   tool: "Midjourney, pictures made by the owner from prompts by Claude; cut and resized by tools/brand/midjourney.py"
   date: 2026-12-15

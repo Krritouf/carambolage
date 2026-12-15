@@ -1578,6 +1578,11 @@ function oval(cu: number, cv: number, ru: number, rv: number, n = 12) {
   return Array.from({ length: n }, (_, i) => { const an = i * Math.PI * 2 / n; return [cu + Math.cos(an) * ru, cv + Math.sin(an) * rv]; });
 }
 /** The T-Rex, seen from above: a swaying tail, striding legs with claws, a striped back, little arms, and a big head with its jaws open. */
+/** A picture lying flat at height h, centred on (x, y), len x wid world units, turned by a. */
+function flatPicture(name: ArtName, x: number, y: number, h: number, len: number, wid: number, a = 0) {
+  const p = P(x, y, h), k = cam.zoom * (1 + h * cam.zoom * tune.persp);
+  ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(a); ctx.drawImage(ART[name], -len * k / 2, -wid * k / 2, len * k, wid * k); ctx.restore();
+}
 /** The T-Rex's picture, lying at height h over its feet, which stride on the ground (or at LF, carried up by the tornado): its tail, cut
  * in slices, sways from the hips back; the head answers a little. K, the old drawing's scale, ph its step from -1 to 1. */
 function paintTrex(b: Loose, t: number, ph: number, K: number, h: number, LF: number) {
@@ -2337,6 +2342,11 @@ function drawFarmers(fm: Loose) {
     drawTractor(x, y, (i + r) % 2 ? '#e03131' : '#2f9e44', i === 0 && r === 0, fm.t + r);
     if (i === n - 1) { // the last one of each row tows the hay
       const hx = x - tune.farmers_len / 2 - 26, tb: Loose = { x: hx, y, a: 0 };
+      if (artOn()) {
+        drawShadow({ x: hx, y, z: 0, a: 0, roll: 0, hl: 20, hw: 15 }); flatPicture('prop-cart', hx + 3, y, 10, 50, 36);
+        if (fm.hay < tune.farmers_bales) flatPicture('prop-hay', hx - 1, y, 24, 34, 25);
+        continue;
+      }
       prism(rect(tb, 0, 0, 40, 30), 6, 12, '#8a5a2b', '#6b4420');
       if (fm.hay < tune.farmers_bales) prism(rect(tb, 0, 0, 34, 26), 12, 30, '#f2c94c', '#c99a2e');
     }
@@ -3843,7 +3853,7 @@ const SPRITE_PAD = 6, SPRITE_MAX = 300; // world units round the body (wheels, b
 /** Whether the level being shown uses the painted pictures (art.ts) in place of the drawn shapes. */
 let inGarage = false; // the garage's models stay drawn, whatever the last level played
 const artOn = () => !inGarage && !!(state && state.lv.art) && artReady();
-const ART_VEHICLES = new Set(['car', 'taxi', 'bus', 'tanker', 'fire', 'police', 'ambulance', 'truck', 'moto', 'trailer', 'sport', 'van', 'tractor', 'farmtractor', 'convoy']);
+const ART_VEHICLES = new Set(['car', 'taxi', 'bus', 'tanker', 'fire', 'police', 'ambulance', 'truck', 'moto', 'trailer', 'sport', 'van', 'tractor', 'farmtractor', 'convoy', 'hay']);
 /** The name of the picture a vehicle has, the player's by its model. */
 const artName = (b: Loose): string => { const k = b.kind === 'player' ? MODELS[b.model || 'sport'].draw : b.wide && b.kind === 'truck' ? 'convoy' : b.kind; return k === 'player' ? 'sport' : k; };
 const artVehicle = (b: Loose) => ART_VEHICLES.has(artName(b)) && artOn();
@@ -3914,14 +3924,15 @@ function drawArtVehicle(b: Loose, stage: number) {
     ctx.globalCompositeOperation = 'destination-in'; ctx.drawImage(paint, 0, 0, W, H);
     ctx.globalCompositeOperation = 'destination-over';
   }
-  ctx.drawImage(ART[name as ArtName], 0, 0, W, H);
+  if (name === 'hay') { const pad = SPRITE_PAD * W / (L + SPRITE_PAD * 2); ctx.drawImage(ART['prop-hay'], pad, pad, W - pad * 2, H - pad * 2); } // cut without the vehicles' margin
+  else ctx.drawImage(ART[name as ArtName], 0, 0, W, H);
   ctx.globalCompositeOperation = 'source-over';
-  const moto = name === 'moto'; // never crumpled: someone rides it
-  if (moto) artRider(b);
-  if (stage && !moto) bendPicture(b, stage, L, Wd);
+  const whole = name === 'moto' || name === 'hay'; // never crumpled: someone rides the one, the other is straw
+  if (name === 'moto') artRider(b);
+  if (stage && !whole) bendPicture(b, stage, L, Wd);
   ctx.globalCompositeOperation = 'source-atop'; // from here on, only over the vehicle itself
   if (stage) fill('#2a2230', Math.min(3, stage) * 0.12);
-  if (!moto) vehicleDamage(b, Math.min(3, stage) / 4, L, Wd);
+  if (!whole) vehicleDamage(b, Math.min(3, stage) / 4, L, Wd);
   if (stage >= 4) fill('#1c181b', 0.55); // a wreck: the worst damage, burnt
   if (b.crushed) treadMarks(b, L, Wd);
   ctx.globalCompositeOperation = 'source-over';
@@ -4132,8 +4143,9 @@ function drawGear(b: Loose, box: Loose, L: Loose, Wd: Loose, z: Loose) {
   }
 }
 function drawRocket(r: Loose) {
-  const rb = { x: r.x, y: r.y, a: r.a };
+  const rb = { x: r.x, y: r.y, a: r.a }, art = artOn();
   ctx.globalAlpha = 0.3; poly(rect(rb, 0, 0, 18, 5).map((q: Loose) => P(q[0] + 6 + r.z * 0.4, q[1] + 7 + r.z * 0.5, 0)), '#120b2a'); ctx.globalAlpha = 1;
+  if (art) { flat(rb, -16, 0, 10, 5, r.z, vr() < 0.5 ? '#ffe066' : '#ff922b'); flatPicture('prop-rocket', r.x, r.y, r.z + 2.5, 27, 18, r.a); return; }
   prism(rect(rb, 0, 0, 18, 5), r.z - 2.5, r.z + 2.5, '#f8f9fa', '#ced4da');
   flat(rb, 8, 0, 4, 5, r.z + 2.6, '#e03131'); // the nose
   flat(rb, -7, 0, 3, 9, r.z + 2.6, '#495057'); // the fins
@@ -4700,7 +4712,15 @@ function drawRamp() {
   const g0 = P(-hw, r.y1, 0), g1 = P(hw, r.y1, 0), t0 = P(-hw, r.y0, h), t1 = P(hw, r.y0, h), b0 = P(-hw, r.y0, 0), b1 = P(hw, r.y0, 0);
   poly([P(-hw, r.y1, 0), P(-hw, r.y0, 0), t0], '#b58900'); poly([P(hw, r.y1, 0), P(hw, r.y0, 0), t1], '#b58900');
   poly([b0, b1, t1, t0], '#8f6b00');
-  poly([g0, g1, t1, t0], '#ffc83d');
+  poly([g0, g1, t1, t0], artOn() ? '#33291a' : '#ffc83d'); // under the painted plate, its outline's colour at the corners
+  if (artOn()) { // the plate, its chevrons up the slope, in slices that widen as it rises
+    const im = ART['prop-ramp'], n = 12;
+    for (let i = 0; i < n; i++) {
+      const at = (v: number, x: number) => P(x, r.y1 - (r.y1 - r.y0) * v, h * v), a = at(i / n, -hw), b = at((i + 1) / n, -hw), c = at((i + 0.5) / n, -hw), d = at((i + 0.5) / n, hw);
+      ctx.save(); ctx.translate(c[0], a[1]); ctx.rotate(-Math.PI / 2); ctx.drawImage(im, im.width * i / n, 0, im.width / n, im.height, 0, 0, a[1] - b[1] + 0.6, d[0] - c[0]); ctx.restore();
+    }
+    return;
+  }
   ctx.fillStyle = '#1d1a26';
   for (let i = 0; i < 4; i++) { // chevrons on the ramp's face
     const v0 = 0.15 + i * 0.2, v1 = v0 + 0.08;
@@ -4730,6 +4750,7 @@ function drawBarrier(S: Loose) {
     for (let x = x0; x < camDraw.x + W / cam.zoom; x += 80) poly([[x - 3, -2], [x + 3, -2], [x + 3, 2], [x - 3, 2]].map((q: Loose) => P(q[0], q[1], S.h + 0.2)), '#ffc83d');
     return;
   }
+  if (artOn()) { for (const sd of [-1, 1]) flatPicture('prop-barrier', S.x + sd * S.hl / 2, S.y, S.h, S.hl, S.hl * 0.5); return; }
   const n = 6, w = (S.hl * 2) / n;
   for (let i = 0; i < n; i++) {
     const x0 = S.x - S.hl + i * w;
@@ -4743,7 +4764,8 @@ function drawPickup(u: Loose) {
   const pts: Loose[] = []; for (let i = 0; i < n; i++) { const an = u.spin + i * Math.PI * 2 / n; pts.push([u.x + Math.cos(an) * R, u.y + Math.sin(an) * R]); }
   ctx.globalAlpha = 0.3; poly(pts.map((p: Loose) => P(p[0] + 6, p[1] + 7, 0)), '#120b2a'); ctx.globalAlpha = 1;
   const col = u.kind === 'points' ? '#ffc83d' : u.kind === 'boost' ? '#4aa8ff' : '#ff4fd8';
-  prism(pts, h, h + 7, col, col);
+  if (artOn()) flatPicture(`prop-${u.kind as 'points' | 'boost' | 'mult'}`, u.x, u.y, h + 7, 38, 34, Math.sin(u.spin) * 0.2); // it rocks where the drawn one spins: its light stays up
+  else prism(pts, h, h + 7, col, col);
   const c = P(u.x, u.y, h + 7), z = cam.zoom;
   if (u.kind === 'boost') { // two chevrons pointing up the street
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * z; ctx.lineJoin = 'round';

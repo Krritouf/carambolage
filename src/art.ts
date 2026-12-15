@@ -39,6 +39,14 @@ import farmtractorUrl from '../assets/art/farmtractor.webp';
 import farmtractorPaintUrl from '../assets/art/farmtractor-paint.webp';
 import trexUrl from '../assets/art/trex.webp';
 import trexFootUrl from '../assets/art/trex-foot.webp';
+import propPointsUrl from '../assets/art/prop-points.webp';
+import propBoostUrl from '../assets/art/prop-boost.webp';
+import propMultUrl from '../assets/art/prop-mult.webp';
+import propRocketUrl from '../assets/art/prop-rocket.webp';
+import propHayUrl from '../assets/art/prop-hay.webp';
+import propCartUrl from '../assets/art/prop-cart.webp';
+import propBarrierUrl from '../assets/art/prop-barrier.webp';
+import propRampUrl from '../assets/art/prop-ramp.webp';
 
 const URLS = {
   car: carUrl, 'car-paint': carPaintUrl, taxi: taxiUrl, bus: busUrl, tanker: tankerUrl, fire: fireUrl, asphalt: asphaltUrl, roof: roofUrl,
@@ -48,6 +56,14 @@ const URLS = {
   'farmtractor-paint': farmtractorPaintUrl,
   trex: trexUrl,
   'trex-foot': trexFootUrl,
+  'prop-points': propPointsUrl,
+  'prop-boost': propBoostUrl,
+  'prop-mult': propMultUrl,
+  'prop-rocket': propRocketUrl,
+  'prop-hay': propHayUrl,
+  'prop-cart': propCartUrl,
+  'prop-barrier': propBarrierUrl,
+  'prop-ramp': propRampUrl,
   ambulance: ambulanceUrl,
   moto: motoUrl,
   pavement: pavementUrl,

@@ -13,6 +13,8 @@ PAINT = {'car': 0, 'sport': 0, 'van': 0, 'tractor': 0.5, 'truck': 0.7, 'farmtrac
 ITEMS = ['tank', 'ac', 'solar', 'garden', 'skylight', 'chimney']  # the sheets, left to right, top to bottom
 GEAR, WINDOWS = ['bullbar', 'armor', 'dynamite', 'rocket'], ['shutters', 'balcony', 'wide', 'flowers']
 
+PROPS = ['points', 'boost', 'mult', 'rocket', 'hay', 'cart', 'barrier', 'ramp']
+
 
 def cut_out(name):
     """The picture without its flat magenta or green background: the edge's share of it is taken out of its colours."""
@@ -118,5 +120,5 @@ OUT.mkdir(exist_ok=True)
 cut = {k: vehicle(k, *size) for k, size in VEHICLES.items()}
 for k, start in PAINT.items(): save(paint_of(cut[k], start), k + '-paint')
 whole('trex', 720); whole('trex-foot', 128)
-split('gear.png', GEAR, 'gear-', 110); split('windows.png', WINDOWS, 'window-', 96)
+split('props.png', PROPS, 'prop-', 160); split('gear.png', GEAR, 'gear-', 110); split('windows.png', WINDOWS, 'window-', 96)
 items(); textures()

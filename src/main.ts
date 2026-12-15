@@ -435,6 +435,17 @@ function drawRoundaboutGround(st: Loose) {
 function drawArc(S: Loose) {
   const b: Loose = { x: S.x, y: S.y, a: 0 }, stone = S.ruined ? '#8f8778' : mix('#e8dcc0', '#3a3533', Math.min(1, S.dmg / S.value) * 0.5), side = shade(stone, 0.8);
   const box = (ox: number, len: number, wid: number, h0: number, h1: number, top: string | null, sd: string, oy = 0) => prism(rect(b, ox, oy, len, wid), h0, h1, top, sd);
+  if (artOn()) {
+    if (S.ruined) { box(0, 92, 40, 0, 10, stone, side); flatPicture('arc-ruin', S.x, S.y, 10, 112, 56); return; }
+    const st = shopStage(S), soot = mix('#ffffff', '#3a3533', st * 0.13), at = (sd: number) => (h: number) => [S.x, S.y + sd * 21, h];
+    box(0, 104, 52, 0, 4, shade(stone, 0.85), shade(stone, 0.7)); flat(b, 0, 0, 38, 40, 4.05, '#3b3326'); // the plinth, the vault's shadow
+    for (const ox of [-33, 33]) box(ox, 28, 40, 4, 60, null, side);
+    box(0, 98, 43, 50, 87, shade(stone, 0.9), side);
+    for (const sd of [-1, 1]) if ((P(S.x, S.y + sd * 21, 88)[1] - P(S.x, S.y + sd * 21, 0)[1]) * sd < 0) linePicture(tinted('arc-front', soot), at(sd), 2, 88, 102, 48); // the front that faces the view
+    flatPicture(tinted('arc-roof', soot), S.x, S.y, 88, 100, 46);
+    for (let i = 0; i < st; i++) flatPicture('damage-crack', S.x + (i - 1) * 30, S.y + (i % 2 ? 6 : -6), 88.1, 34, 30, i * 2);
+    return arcLabel(S);
+  }
   if (S.ruined) { box(0, 96, 46, 0, 18, stone, side); box(-20, 30, 34, 18, 30, stone, side); box(24, 18, 20, 18, 24, shade(stone, 0.9), side); return; }
   box(0, 104, 52, 0, 4, shade(stone, 0.85), shade(stone, 0.7)); // its plinth
   flat(b, 0, 0, 38, 40, 4.05, '#3b3326'); // the vault's shadow on the plinth, seen between the piers
@@ -447,11 +458,13 @@ function drawArc(S: Loose) {
   box(0, 94, 41, 70, 84, null, side); // the attic
   for (let i = 0; i < 10; i++) box(-42 + i * 9.4, 2, 1.2, 73, 80, null, shade(stone, 0.65), -20.8); // its frieze of shields
   box(0, 96, 43, 84, 86, shade(stone, 1.08), shade(stone, 0.9)); // the attic's top
-  if (artOn()) { flatPicture('arc-roof', S.x, S.y, 88, 100, 46); if (S.dmg) flat(b, 0, 0, 98, 44, 88.1, `rgba(40,30,30,${Math.min(1, S.dmg / S.value) * 0.5})`); }
-  else flat(b, 0, 0, 88, 37, 86.1, shade(stone, 0.95));
-  if (!artOn()) for (let i = 0; i < 12; i++) for (const oy of [-19.5, 19.5]) box(-44 + i * 8, 4, 2, 86, 89, shade(stone, 1.15), shade(stone, 0.85), oy); // the balustrade round the roof
-  const c = P(S.x, S.y, 92); text(SHOPS.arc.name.toUpperCase(), c[0], c[1] - 10, Math.max(9, Math.round(13 * cam.zoom)), '#1b1530', 'center', 'bold');
-  text(money(S.value - S.dmg), c[0], c[1] + 6, Math.max(9, Math.round(12 * cam.zoom)), '#1b1530', 'center', 'bold');
+  flat(b, 0, 0, 88, 37, 86.1, shade(stone, 0.95));
+  for (let i = 0; i < 12; i++) for (const oy of [-19.5, 19.5]) box(-44 + i * 8, 4, 2, 86, 89, shade(stone, 1.15), shade(stone, 0.85), oy); // the balustrade round the roof
+  arcLabel(S);
+}
+function arcLabel(S: Loose) {
+  const c = P(S.x, S.y, 92); text(SHOPS.arc.name.toUpperCase(), c[0], c[1] - 10 * Math.max(1, cam.zoom), Math.max(9, Math.round(13 * cam.zoom)), '#1b1530', 'center', 'bold');
+  text(money(S.value - S.dmg), c[0], c[1] + 6 * Math.max(1, cam.zoom), Math.max(9, Math.round(12 * cam.zoom)), '#1b1530', 'center', 'bold');
 }
 function laneY(L: Loose, i: Loose, dir: Loose) { // dir +1 eastbound, -1 westbound: the south half on the right, the north half on the left
   return roadSide() * dir * (4 + tune.lane_width * (i + 0.5));
@@ -1587,8 +1600,8 @@ function oval(cu: number, cv: number, ru: number, rv: number, n = 12) {
 /** The T-Rex, seen from above: a swaying tail, striding legs with claws, a striped back, little arms, and a big head with its jaws open. */
 /** A picture whose height follows a line in space, at(h) for h from h0 to h1, its width (wid) along the world's x: a tower standing,
  * leaning or fallen, a crane's jib. Cut across in n slices, each as wide as its height brings it; repeated `times` along the line. */
-function linePicture(name: ArtName, at: (h: number) => number[], h0: number, h1: number, wid: number, n: number, times = 1) {
-  const im = ART[name], per = Math.ceil(n / times), N = per * times, sh = im.height / per;
+function linePicture(pic: ArtName | HTMLCanvasElement, at: (h: number) => number[], h0: number, h1: number, wid: number, n: number, times = 1) {
+  const im = typeof pic === 'string' ? ART[pic] : pic, per = Math.ceil(n / times), N = per * times, sh = im.height / per;
   const pt = (i: number) => { const q = at(h0 + (h1 - h0) * i / N), p = P(q[0], q[1], q[2]); return [p[0], p[1], wid * cam.zoom * (1 + q[2] * cam.zoom * tune.persp)]; };
   for (let i = 0; i < N; i++) {
     const a = pt(i), b = pt(i + 1), dy = a[1] - b[1], w = (a[2] + b[2]) / 2; if (Math.abs(dy) < 0.05) continue;
@@ -1597,9 +1610,18 @@ function linePicture(name: ArtName, at: (h: number) => number[], h0: number, h1:
   }
 }
 /** A picture lying flat at height h, centred on (x, y), len x wid world units, turned by a. */
-function flatPicture(name: ArtName, x: number, y: number, h: number, len: number, wid: number, a = 0) {
+function flatPicture(pic: ArtName | HTMLCanvasElement, x: number, y: number, h: number, len: number, wid: number, a = 0) {
   const p = P(x, y, h), k = cam.zoom * (1 + h * cam.zoom * tune.persp);
-  ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(a); ctx.drawImage(ART[name], -len * k / 2, -wid * k / 2, len * k, wid * k); ctx.restore();
+  ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(a); ctx.drawImage(typeof pic === 'string' ? ART[pic] : pic, -len * k / 2, -wid * k / 2, len * k, wid * k); ctx.restore();
+}
+/** A picture multiplied by a colour (a ruin in its shop's, the Arc de Triomphe darkened), kept: give it few colours. */
+const TINTED = new Map<string, HTMLCanvasElement>();
+function tinted(name: ArtName, color: string): HTMLCanvasElement {
+  const key = name + color; let cv = TINTED.get(key); if (cv) return cv;
+  const im = ART[name]; cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const g = cv.getContext('2d')!;
+  g.drawImage(im, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = color; g.fillRect(0, 0, cv.width, cv.height);
+  g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0);
+  TINTED.set(key, cv); return cv;
 }
 /** The T-Rex's picture, lying at height h over its feet, which stride on the ground (or at LF, carried up by the tornado): its tail, cut
  * in slices, sways from the hips back; the head answers a little. K, the old drawing's scale, ph its step from -1 to 1. */
@@ -4306,6 +4328,13 @@ function drawRoofScars(S: Loose, st: number, col: string) {
   softDisc(ux * 0.3, -uy * 0.8, 0, 34, '60,45,40', 0.3); softDisc(-ux * 0.8, uy * 0.6, 0, 26, '60,45,40', 0.25);
   if (st >= 2) { softDisc(ux, uy, 0, 30 + st * 8, '28,20,24', 0.6); softDisc(-ux * 0.7, -uy * 0.5, 0, 22, '28,20,24', 0.35); }
   if (st >= 3) softDisc(cx * 0.85, cy * 0.85, 0, Math.max(cw, cd) * 1.5, '28,20,24', 0.75);
+  if (artOn()) { // the painted pieces: cracks, the hole and, over the corner that gave way, a bigger one, burning inside
+    const R = (i: number, k: number) => hash01(seed, i, k), hole = (x: number, y: number, r: number, i: number, fire: number) => { flatPicture('damage-hole', x, y, 0, r * 2, r * 1.9, R(i, 63) * 6.3); softDisc(x, y, 0, r * 0.6, '255,120,35', fire); };
+    for (let i = 0; i < st + 1; i++) { const s = Math.min(hx, hy) * (0.9 + 0.5 * R(i, 65)); flatPicture('damage-crack', (i % 2 ? 0.55 : -0.55) * hx + (R(i, 61) - 0.5) * hx * 0.5, (R(i, 62) * 1.4 - 0.7) * hy, 0, s, s, R(i, 64) * 6.3); }
+    if (st >= 2) { hole(ux, uy, st >= 3 ? 27 : 21, 1, st >= 3 ? 0.7 : 0); flatPicture('damage-rubble', ux + sp.sx * 25, uy - sp.sy * 17, 0, 24, 20, R(2, 63) * 6.3); }
+    if (st >= 3) { const r = Math.max(cw, cd) * 1.25; hole(cx * 0.95, cy * 0.95, r, 3, 0.8); flatPicture('damage-rubble', cx - sp.sx * r * 0.95, cy - sp.sy * r * 0.7, 0, 34, 28, R(4, 63) * 6.3); }
+    ctx.restore(); return;
+  }
   // cracks: from the edges at first, then out of the hole
   const segs: number[][] = [];
   for (let i = 0; i < [0, 4, 6, 8][st]; i++) {
@@ -4347,6 +4376,13 @@ function drawRoofScars(S: Loose, st: number, col: string) {
 function drawRuin(S: Loose, col: string) {
   const hx = S.hl, hy = S.hw, seed = Math.floor(hash01(S.x, S.y, 30) * 1000), stone = '#9a929c', brick = shadeHex(col, 0.78), dark = '#5a5260';
   flats([rectXY(0, 0, hx - 1, hy - 1)], 0, '#2b2228'); // the burnt floor
+  const embers: number[][] = [];
+  for (let i = 0; i < 16; i++) embers.push([(hash01(seed, i, 89) * 2 - 1) * hx * 0.7, (hash01(seed, i, 90) * 2 - 1) * hy * 0.7, 0.7 + hash01(seed, i, 91)]);
+  if (artOn()) { // one of two painted ruins, its stone in the shop's colour
+    flatPicture(tinted(seed % 2 ? 'ruin' : 'ruin-2', mix(col, '#ffffff', 0.55)), 0, 0, 0, hx * 2 + 6, hy * 2 + 6);
+    for (let i = 0; i < 3; i++) softDisc((hash01(seed, i, 81) * 1.4 - 0.7) * hx, (hash01(seed, i, 82) * 1.2 - 0.6) * hy, 0, 20, '255,110,30', 0.5);
+    discs(embers, 0, 2.2, '#ff6a1a'); discs(embers, 0, 1, '#ffd166'); return;
+  }
   softDisc(0, 0, 0, Math.min(hx, hy) * 1.1, '120,105,100', 0.55); // dust over the heap
   for (let i = 0; i < 5; i++) softDisc((hash01(seed, i, 81) * 1.6 - 0.8) * hx, (hash01(seed, i, 82) * 1.6 - 0.8) * hy, 0, 22, '255,110,30', 0.55);
   const walls = (sides: number[]) => { // what is left of the walls: thick stubs of uneven height, gaps between them
@@ -4367,15 +4403,13 @@ function drawRuin(S: Loose, col: string) {
   for (let i = 0; i < 5; i++) prism(rect({ x: (hash01(seed, i, 85) - 0.5) * hx, y: (hash01(seed, i, 86) - 0.5) * hy, a: hash01(seed, i, 87) * Math.PI }, 0, 0, 45 + hash01(seed, i, 88) * 40, 6), 8 + i * 3, 13 + i * 3, '#6e4a30', '#3a281b');
   rubble(0, 0, hx * 0.6, hy * 0.55, 22, 6, [stone, brick, col, '#c9c0b4'], seed + 3, 10);
   walls([1, 3]);
-  const embers: number[][] = [];
-  for (let i = 0; i < 16; i++) embers.push([(hash01(seed, i, 89) * 2 - 1) * hx * 0.7, (hash01(seed, i, 90) * 2 - 1) * hy * 0.7, 0.7 + hash01(seed, i, 91)]);
   discs(embers, 18, 2.6, '#ff6a1a'); discs(embers, 18.1, 1.2, '#ffd166');
 }
 /** Draws what a shop's damage has left on its roof (or its ruin), from a sprite kept on the shop for its current stage. */
 function shopScars(S: Loose, st: number, col: string) {
-  if (!S.scar || S.scar.st !== st || S.scar.h !== S.h) {
+  if (!S.scar || S.scar.st !== st || S.scar.h !== S.h || S.scar.art !== artOn()) { // art: the pictures may load after the first blow
     const ruin = st >= 4;
-    S.scar = { st, h: S.h, sp: bakeSprite(SCAR_S, ruin ? S.hl : S.hl - 7, ruin ? S.hw : S.hw - 7, ruin ? 44 : 12, () => ruin ? drawRuin(S, col) : drawRoofScars(S, st, col)) };
+    S.scar = { st, h: S.h, art: artOn(), sp: bakeSprite(SCAR_S, ruin ? S.hl : S.hl - 7, ruin ? S.hw : S.hw - 7, ruin ? 44 : 12, () => ruin ? drawRuin(S, col) : drawRoofScars(S, st, col)) };
   }
   blitSprite(S.scar.sp, S.x, S.y, S.h + 0.06);
 }

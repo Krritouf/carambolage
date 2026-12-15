@@ -58,6 +58,13 @@ import windowShuttersLitUrl from '../assets/art/window-shutters-lit.webp';
 import windowBalconyLitUrl from '../assets/art/window-balcony-lit.webp';
 import windowWideLitUrl from '../assets/art/window-wide-lit.webp';
 import windowFlowersLitUrl from '../assets/art/window-flowers-lit.webp';
+import arcFrontUrl from '../assets/art/arc-front.webp';
+import arcRuinUrl from '../assets/art/arc-ruin.webp';
+import ruinUrl from '../assets/art/ruin.webp';
+import ruin2Url from '../assets/art/ruin-2.webp';
+import damageHoleUrl from '../assets/art/damage-hole.webp';
+import damageRubbleUrl from '../assets/art/damage-rubble.webp';
+import damageCrackUrl from '../assets/art/damage-crack.webp';
 
 const URLS = {
   car: carUrl, 'car-paint': carPaintUrl, taxi: taxiUrl, bus: busUrl, tanker: tankerUrl, fire: fireUrl, asphalt: asphaltUrl, roof: roofUrl,
@@ -86,6 +93,13 @@ const URLS = {
   'window-balcony-lit': windowBalconyLitUrl,
   'window-wide-lit': windowWideLitUrl,
   'window-flowers-lit': windowFlowersLitUrl,
+  'arc-front': arcFrontUrl,
+  'arc-ruin': arcRuinUrl,
+  ruin: ruinUrl,
+  'ruin-2': ruin2Url,
+  'damage-hole': damageHoleUrl,
+  'damage-rubble': damageRubbleUrl,
+  'damage-crack': damageCrackUrl,
   ambulance: ambulanceUrl,
   moto: motoUrl,
   pavement: pavementUrl,

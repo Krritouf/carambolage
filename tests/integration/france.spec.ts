@@ -184,3 +184,20 @@ test('the big rig: its trailer rests on the fifth wheel, over the tractor\'s rea
   });
   expect(r.still).toBeLessThan(0.5); expect(r.angle).toBeGreaterThan(0.3); expect(r.swung).toBeLessThan(3); // the tractor may still move after the trailer is placed
 });
+
+test('the shops and the Arc de Triomphe are painted at every stage of damage, also when the pictures come after the first blow', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  await openLevel(page, 20);
+  await page.waitForTimeout(300); // the pictures decode
+  const same = await page.evaluate(() => {
+    const g = window.game!, st = g.state as any, cam = g.cam as any, cv = document.getElementById('game') as HTMLCanvasElement, c = cv.getContext('2d')!, out: string[] = [];
+    const shop = st.shops.find((S: any) => S !== st.arc);
+    const shot = (S: any, art: boolean) => { st.lv.art = art; st.shake = 0; cam.x = S.x; cam.y = S.y; cam.zoom = 1; g.step(0, true); return [...c.getImageData(cv.width / 2 - 60, cv.height / 2 - 60, 120, 120).data].join(); };
+    for (const S of [shop, st.arc]) for (const f of [0.3, 0.6, 0.8, 1]) {
+      S.dmg = S.value * f; if (f === 1) { S.ruined = true; S.h = S.height = 25; }
+      if (shot(S, false) === shot(S, true)) out.push(S.shop + ' ' + f);
+    }
+    return out;
+  });
+  expect(errors).toEqual([]); expect(same).toEqual([]);
+});

@@ -7,8 +7,9 @@ from PIL import Image, ImageFilter
 SRC, OUT = Path('../assets/midjourney'), Path('assets/art')
 PX, PAD = 4, 6  # pixels a world unit; room round the body, SPRITE_PAD in main.ts
 VEHICLES = {'car': (42, 21), 'taxi': (43, 21), 'bus': (112, 30), 'tanker': (96, 28), 'fire': (104, 30),
-            'sport': (46, 23), 'van': (54, 26), 'tractor': (50, 30), 'trailer': (112, 30), 'police': (44, 21), 'ambulance': (56, 25), 'truck': (92, 30), 'moto': (30, 12)}
-PAINT = {'car': 0, 'sport': 0, 'van': 0, 'tractor': 0.5, 'truck': 0.7}  # white vehicles the game tints: from what share of the length on (the cab alone)
+            'sport': (46, 23), 'van': (54, 26), 'tractor': (50, 30), 'trailer': (112, 30), 'police': (44, 21), 'ambulance': (56, 25), 'truck': (92, 30), 'moto': (30, 12), 'farmtractor': (56, 40), 'convoy': (133, 40)}
+FILES = {'farmtractor': 'farm-tractor'}  # the pictures named otherwise
+PAINT = {'car': 0, 'sport': 0, 'van': 0, 'tractor': 0.5, 'truck': 0.7, 'farmtractor': 0}  # white vehicles the game tints: from what share of the length on (the cab alone)
 ITEMS = ['tank', 'ac', 'solar', 'garden', 'skylight', 'chimney']  # the sheets, left to right, top to bottom
 GEAR, WINDOWS = ['bullbar', 'armor', 'dynamite', 'rocket'], ['shutters', 'balcony', 'wide', 'flowers']
 
@@ -32,13 +33,15 @@ def save(im, name):
 
 
 def vehicle(name, length, width):
-    im = cut_out(name + '.png')
+    im = cut_out(FILES.get(name, name) + '.png')
     solid = np.asarray(im)[..., 3] > 128
     cols = np.where(solid.sum(0) > solid.shape[0] * 0.1)[0]
     x0, x1 = cols[0], cols[-1] + 1
     # the body's sides without the mirrors: the middle value of each column's first and last pixel
     mid = [np.where(solid[:, x])[0] for x in range(x0 + (x1 - x0) // 10, x1 - (x1 - x0) // 10)]
     y0, y1 = np.median([m[0] for m in mid]), np.median([m[-1] + 1 for m in mid])
+    if name == 'farmtractor':  # its wheels stand well out of its body: they make its width
+        rows = np.where(solid.any(1))[0]; y0, y1 = rows[0], rows[-1] + 1
     kx, ky = (x1 - x0) / length, (y1 - y0) / width
     if name == 'moto':  # as drawn: its handlebars and mirrors stand out of its box
         ky = kx; y0, y1 = (y0 + y1 - width * ky) / 2, (y0 + y1 + width * ky) / 2
@@ -55,9 +58,14 @@ def paint_of(car, start):
     """The car's white paint alone (the grey pixels: not the glass, not the lamps), for the game to tint."""
     p = np.asarray(car).astype(float); hi, lo = p[..., :3].max(-1), p[..., :3].min(-1)
     sat = (hi - lo) / np.maximum(hi, 1)
-    p[..., 3] *= np.clip((0.3 - sat) / 0.12, 0, 1)
+    p[..., 3] *= np.clip((0.3 - sat) / 0.12, 0, 1) * np.clip((hi - 90) / 60, 0, 1)  # nor the tyres
     p[:, :int(p.shape[1] * start), 3] = 0
     return Image.fromarray(p.astype('uint8'), 'RGBA')
+
+
+def whole(name, size):
+    im = cut_out(name + '.png'); im = im.crop(im.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
+    im.thumbnail((size, size), Image.LANCZOS); save(im, name)
 
 
 def runs(filled, gap):
@@ -109,5 +117,6 @@ def textures():
 OUT.mkdir(exist_ok=True)
 cut = {k: vehicle(k, *size) for k, size in VEHICLES.items()}
 for k, start in PAINT.items(): save(paint_of(cut[k], start), k + '-paint')
+whole('trex', 720); whole('trex-foot', 128)
 split('gear.png', GEAR, 'gear-', 110); split('windows.png', WINDOWS, 'window-', 96)
 items(); textures()

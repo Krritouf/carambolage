@@ -1578,6 +1578,20 @@ function oval(cu: number, cv: number, ru: number, rv: number, n = 12) {
   return Array.from({ length: n }, (_, i) => { const an = i * Math.PI * 2 / n; return [cu + Math.cos(an) * ru, cv + Math.sin(an) * rv]; });
 }
 /** The T-Rex, seen from above: a swaying tail, striding legs with claws, a striped back, little arms, and a big head with its jaws open. */
+/** The T-Rex's picture, lying at height h over its feet, which stride on the ground (or at LF, carried up by the tornado): its tail, cut
+ * in slices, sways from the hips back; the head answers a little. K, the old drawing's scale, ph its step from -1 to 1. */
+function paintTrex(b: Loose, t: number, ph: number, K: number, h: number, LF: number) {
+  const at = (z: number, draw: () => void) => { const p = P(b.x, b.y, z), k = cam.zoom * (1 + z * cam.zoom * tune.persp) * K; ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(b.a); ctx.scale(k, k); draw(); ctx.restore(); };
+  const foot = ART['trex-foot'], im = ART.trex, U0 = -154, LEN = 298, wid = LEN * im.height / im.width, n = 60;
+  at(LF + 1.5, () => { for (const sd of [1, -1]) ctx.drawImage(foot, 4 + sd * ph * 20, sd * 45 - 19, 44, 44 * foot.height / foot.width); });
+  at(h, () => {
+    for (let i = 0; i < n; i++) {
+      const u = U0 + LEN * i / n, back = Math.max(0, (-20 - u) / 134), front = Math.max(0, (u - 50) / 94); // how far along the tail, toward the snout
+      const v = Math.sin(t * 5 - back * 2.6) * 20 * back * back + Math.sin(t * 5 + 1) * 4 * front * front;
+      ctx.drawImage(im, im.width * i / n, 0, im.width / n, im.height, u, v - wid / 2, LEN / n + 0.6, wid);
+    }
+  });
+}
 function drawTrex(tr: Loose) {
   const dn = tr.down || 0, HK = 1 - 0.7 * dn, fd = (tr.dir || -1) > 0 ? 1 : -1; // knocked down (the bout of giants), it lies flat
   const LF = tr.lift || 0; // carried up by the tornado
@@ -1590,6 +1604,7 @@ function drawTrex(tr: Loose) {
   ctx.globalAlpha = 0.28;
   bl([[-150, 0], [-60, 34], [20, 40], [80, 26], [130, 18], [132, -18], [80, -26], [20, -40], [-60, -34]], 0, '#120b2a', 1, -19, -24);
   ctx.globalAlpha = 1;
+  if (artOn()) return paintTrex(b, tr.t, ph, K, 70 * HK + LF, LF);
   // the tail: a round tube that tapers and sways as it walks
   const tail: Loose[] = [];
   for (let i = 0; i <= 14; i++) {
@@ -2286,8 +2301,13 @@ function jurassicCombo(tr: Loose, fm: Loose) {
 function drawTractor(x: number, y: number, col: string, lead: boolean, t: number) {
   const b: Loose = { x, y, a: 0 }, dk = shade(col, 0.72), glass = '#22305a';
   const box = (ox: number, len: number, wid: number, h0: number, h1: number, top: string, side: string, oy = 0) => prism(rect(b, ox, oy, len, wid), h0, h1, top, side);
-  ctx.globalAlpha = 0.3; poly(rect(b, 0, 0, tune.farmers_len, tune.farmers_width).map((q: Loose) => P(q[0] + 8, q[1] + 10, 0)), '#120b2a'); ctx.globalAlpha = 1;
+  const art = artOn();
+  if (!art) { ctx.globalAlpha = 0.3; poly(rect(b, 0, 0, tune.farmers_len, tune.farmers_width).map((q: Loose) => P(q[0] + 8, q[1] + 10, 0)), '#120b2a'); ctx.globalAlpha = 1; }
   const hop = Math.abs(Math.sin(t * 9 + x)) * 1.5; // it bumps along
+  if (art) {
+    const v: Loose = { kind: 'farmtractor', id: 0, color: col, x, y, a: 0, z: hop, roll: 0, hl: KINDS.farmtractor.l / 2, hw: KINDS.farmtractor.w / 2, height: KINDS.farmtractor.h, value: 1, dmg: 0 };
+    drawShadow(v); drawVehicle(v);
+  } else {
   box(-16, 22, 10, 0, 22, '#1d1a26', '#1d1a26', 18); box(-16, 22, 10, 0, 22, '#1d1a26', '#1d1a26', -18); // the back wheels
   box(16, 14, 8, 0, 13, '#1d1a26', '#1d1a26', 15); box(16, 14, 8, 0, 13, '#1d1a26', '#1d1a26', -15); // the front ones
   flat(b, -16, 22, 8, 4, 22.2, '#ffc83d'); flat(b, -16, -22, 8, 4, 22.2, '#ffc83d'); // hubs
@@ -2295,6 +2315,7 @@ function drawTractor(x: number, y: number, col: string, lead: boolean, t: number
   box(-12, 22, 26, 8 + hop, 40 + hop, col, glass); // the cab
   flat(b, -12, 0, 22, 26, 40.2 + hop, shade(col, 1.15)); // its roof
   box(18, 4, 4, 20 + hop, 32 + hop, '#495057', '#343a40', 6); // the exhaust
+  }
   if (lead) { // a French flag on a pole
     const pole = [x - 20, y - 10, 40 + hop], top = [x - 20, y - 10, 62 + hop];
     beam(pole, top, 2, '#dee2e6');
@@ -3822,12 +3843,12 @@ const SPRITE_PAD = 6, SPRITE_MAX = 300; // world units round the body (wheels, b
 /** Whether the level being shown uses the painted pictures (art.ts) in place of the drawn shapes. */
 let inGarage = false; // the garage's models stay drawn, whatever the last level played
 const artOn = () => !inGarage && !!(state && state.lv.art) && artReady();
-const ART_VEHICLES = new Set(['car', 'taxi', 'bus', 'tanker', 'fire', 'police', 'ambulance', 'truck', 'moto', 'trailer', 'sport', 'van', 'tractor']);
+const ART_VEHICLES = new Set(['car', 'taxi', 'bus', 'tanker', 'fire', 'police', 'ambulance', 'truck', 'moto', 'trailer', 'sport', 'van', 'tractor', 'farmtractor', 'convoy']);
 /** The name of the picture a vehicle has, the player's by its model. */
-const artName = (b: Loose): string => { const k = b.kind === 'player' ? MODELS[b.model || 'sport'].draw : b.kind; return k === 'player' ? 'sport' : k; };
-const artVehicle = (b: Loose) => !b.wide && ART_VEHICLES.has(artName(b)) && artOn(); // the oversize convoy stays drawn
+const artName = (b: Loose): string => { const k = b.kind === 'player' ? MODELS[b.model || 'sport'].draw : b.wide && b.kind === 'truck' ? 'convoy' : b.kind; return k === 'player' ? 'sport' : k; };
+const artVehicle = (b: Loose) => ART_VEHICLES.has(artName(b)) && artOn();
 /** The vehicles whose white paint takes a colour; the baker's trucks in the traffic all have the same blue cab. */
-const artPaint = (b: Loose, name: string): string | null => name === 'truck' ? (b.kind === 'player' ? b.color : '#3b5bdb') : ['car', 'sport', 'van', 'tractor'].includes(name) ? b.color : null;
+const artPaint = (b: Loose, name: string): string | null => name === 'truck' ? (b.kind === 'player' ? b.color : '#3b5bdb') : ['car', 'sport', 'van', 'tractor', 'farmtractor'].includes(name) ? b.color : null;
 /** Where a picture's lamps are, as shares of its length and width: brake lights (from the middle, each side), the light bar and its width. */
 const ART_BRAKES: Record<string, [number, number]> = { car: [-0.46, 0.31], taxi: [-0.46, 0.31], police: [-0.46, 0.36], sport: [-0.46, 0.36], van: [-0.48, 0.33], ambulance: [-0.48, 0.33] };
 const ART_SIREN: Record<string, [number, number]> = { fire: [0.327, 0.7], police: [-0.034, 0.68], ambulance: [0.103, 0.82] };

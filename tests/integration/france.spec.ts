@@ -141,7 +141,7 @@ test('level 4 is painted: each picture replaces its drawn vehicle at every damag
   const r = await page.evaluate(() => {
     const g = window.game!, st = g.state as any, cam = g.cam as any, cv = document.getElementById('game') as HTMLCanvasElement, c = cv.getContext('2d')!;
     const some = (kind: string) => st.bodies.find((b: any) => b.ai && b.kind === kind);
-    const kinds = ['car', 'taxi', 'bus', 'tanker', 'fire', 'police', 'ambulance', 'truck', 'moto', 'player'], models = kinds.map(k => k === 'player' ? { ...st.player, gear: { bullbar: 1, armor: 1, dynamite: 1, rocket: 1 } } : some(k));
+    const kinds = ['car', 'taxi', 'bus', 'tanker', 'fire', 'police', 'ambulance', 'truck', 'moto', 'player', 'farmtractor', 'convoy'], models = kinds.map(k => k === 'farmtractor' ? { ...some('car'), kind: k, hl: 28, hw: 20, height: 40 } : k === 'convoy' ? { ...some('truck'), wide: true, hl: 66.7, hw: 20.25 } : k === 'player' ? { ...st.player, gear: { bullbar: 1, armor: 1, dynamite: 1, rocket: 1 } } : some(k));
     const shot = (b: any, f: number, art: boolean) => {
       st.lv.art = art; st.shake = 0; st.bodies = [{ ...b, x: 0, y: 0, a: 0, z: 0, roll: 0, color: '#e02020', dmg: b.value * f, fuse: b.kind === 'tanker' ? 0.1 : 0 }];
       cam.x = 0; cam.y = 0; cam.zoom = 2; g.step(0, true);
@@ -154,4 +154,18 @@ test('level 4 is painted: each picture replaces its drawn vehicle at every damag
   expect(errors).toEqual([]);
   expect(r.same).toEqual([]);
   expect(r.roof[0]).toBeGreaterThan(150); expect(r.roof[1]).toBeLessThan(80);
+});
+
+test('on the painted level the T-Rex, its tail and feet, and the farmers cross the road without an error', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => localStorage.setItem('carambolage', JSON.stringify({ lv: 3, countries: { fr: { unlocked: 20, up: { cars: ['sport'], car: 'sport', gear: { sport: { trex: 1, farmers: 1 } } } } } })));
+  await openLevel(page, 4);
+  await page.waitForTimeout(300); // the pictures decode
+  const r = await page.evaluate(() => {
+    const g = window.game!, st = g.state as any, cam = g.cam as any, cv = document.getElementById('game') as HTMLCanvasElement, c = cv.getContext('2d')!;
+    g.step(60, false); g.press('KeyC'); g.press('KeyT'); g.step(200, true);
+    const shot = (art: boolean) => { st.lv.art = art; st.shake = 0; cam.x = st.trex.x; cam.y = 0; cam.zoom = 1; g.step(0, true); return [...c.getImageData(cv.width / 2 - 60, cv.height / 2 - 20, 120, 40).data].join(); };
+    return { both: !!st.trex && !!st.farmers, same: shot(true) === shot(false) };
+  });
+  expect(errors).toEqual([]); expect(r).toEqual({ both: true, same: false });
 });

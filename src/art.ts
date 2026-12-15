@@ -34,10 +34,20 @@ import windowShuttersUrl from '../assets/art/window-shutters.webp';
 import windowBalconyUrl from '../assets/art/window-balcony.webp';
 import windowWideUrl from '../assets/art/window-wide.webp';
 import windowFlowersUrl from '../assets/art/window-flowers.webp';
+import convoyUrl from '../assets/art/convoy.webp';
+import farmtractorUrl from '../assets/art/farmtractor.webp';
+import farmtractorPaintUrl from '../assets/art/farmtractor-paint.webp';
+import trexUrl from '../assets/art/trex.webp';
+import trexFootUrl from '../assets/art/trex-foot.webp';
 
 const URLS = {
   car: carUrl, 'car-paint': carPaintUrl, taxi: taxiUrl, bus: busUrl, tanker: tankerUrl, fire: fireUrl, asphalt: asphaltUrl, roof: roofUrl,
   'roof-tank': tankUrl, 'roof-ac': acUrl, 'roof-solar': solarUrl, 'roof-garden': gardenUrl, 'roof-skylight': skylightUrl, 'roof-chimney': chimneyUrl,
+  convoy: convoyUrl,
+  farmtractor: farmtractorUrl,
+  'farmtractor-paint': farmtractorPaintUrl,
+  trex: trexUrl,
+  'trex-foot': trexFootUrl,
   ambulance: ambulanceUrl,
   moto: motoUrl,
   pavement: pavementUrl,

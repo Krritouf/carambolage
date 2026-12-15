@@ -3802,6 +3802,29 @@ const SPRITE_PAD = 6, SPRITE_MAX = 300; // world units round the body (wheels, b
 const artOn = () => !!(state && state.lv.art) && artReady();
 const ART_VEHICLES = new Set(['car', 'taxi', 'bus', 'tanker', 'fire']);
 const artVehicle = (b: Loose) => ART_VEHICLES.has(b.kind) && artOn();
+/** Bends the picture in the sprite's canvas out of shape, by thin slices across the vehicle: the end that took the blow (the one
+ * vehicleDamage crumples) pushed in and knocked sideways, the other end from stage 2, a flank caved in from stage 3. */
+function bendPicture(b: Loose, stage: number, L: number, Wd: number) {
+  const S = W / (L + SPRITE_PAD * 2), R = (i: number) => hash01(b.dent || 1, i, 83), zone = Math.min(L * 0.32, 18), amt = [0, 0.35, 0.65, 1, 1.15][stage];
+  const fwd = hash01(b.dent || 1, 1, 1) < 0.7 ? 1 : -1, side = R(1) < 0.5 ? 1 : -1, at = (R(2) - 0.5) * L * 0.35, half = L * 0.2;
+  const src = document.createElement('canvas'); src.width = W; src.height = H; src.getContext('2d')!.drawImage(ctx.canvas, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  for (let x = 0; x < W; x++) {
+    const u = x / S - SPRITE_PAD - L / 2; let from = u, shift = 0, k = 1, skip = false; // u: along the vehicle from its middle; from: where the slice comes from
+    for (const end of [fwd, -fwd]) {
+      const a = end === fwd ? amt : stage >= 2 ? amt * 0.6 : 0, push = zone * 0.45 * a, d = u * end - (L / 2 - zone); // d: how far into the crumple zone
+      if (!a || d <= 0) continue;
+      if (d > zone - push + SPRITE_PAD) { skip = true; continue; }
+      from = end * (L / 2 - zone + d * zone / (zone - push));
+      const t = Math.min(1, d / (zone - push)), j = Math.floor(d / 1.6); // folds: each 1.6 units its own width and offset
+      k = 1 - a * t * (0.1 + 0.24 * R(10 + j)); shift = a * t * Wd * ((end === fwd ? side : -side) * 0.12 + (R(40 + j) - 0.5) * 0.1);
+    }
+    if (skip) continue;
+    const cave = stage >= 3 ? Math.max(0, 1 - ((u - at) / half) ** 2) * 0.18 * amt : 0; // one flank pushed toward the other
+    const h = H * k * (1 - cave), y = (H - H * k) / 2 + shift * S + (side > 0 ? 0 : H * k * cave);
+    ctx.drawImage(src, Math.max(0, Math.min(W - 1, (from + L / 2 + SPRITE_PAD) * S)), 0, 1, H, x, y, 1, h);
+  }
+}
 /** A vehicle's picture into its sprite, in place of drawVehicleShapes: a car's paint tinted, then the damage over it. */
 function drawArtVehicle(b: Loose, stage: number) {
   const L = b.hl * 2, Wd = b.hw * 2, h = b.height * 0.6; // h: the height drawVehicle copies the sprite at, so the lamps lie on it
@@ -3814,9 +3837,12 @@ function drawArtVehicle(b: Loose, stage: number) {
     ctx.globalCompositeOperation = 'destination-over';
   }
   ctx.drawImage(ART[b.kind as ArtName], 0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+  if (stage) bendPicture(b, stage, L, Wd);
   ctx.globalCompositeOperation = 'source-atop'; // from here on, only over the vehicle itself
-  if (stage) fill(stage >= 4 ? '#241f22' : '#2a2230', stage >= 4 ? 0.78 : stage * 0.12);
-  vehicleDamage(b, stage / 4, L, Wd);
+  if (stage) fill('#2a2230', Math.min(3, stage) * 0.12);
+  vehicleDamage(b, Math.min(3, stage) / 4, L, Wd);
+  if (stage >= 4) fill('#1c181b', 0.55); // a wreck: the worst damage, burnt
   if (b.crushed) treadMarks(b, L, Wd);
   ctx.globalCompositeOperation = 'source-over';
   if (b.kind === 'car' || b.kind === 'taxi') for (const sd of [1, -1]) SPRITE_REC!.push({ t: 'brake', ox: -L * 0.46, oy: sd * Wd * 0.31, len: 3, wid: 5, h });

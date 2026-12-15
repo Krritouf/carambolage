@@ -8,9 +8,10 @@ SRC, OUT = Path('../assets/midjourney'), Path('assets/art')
 PX, PAD = 4, 6  # pixels a world unit; room round the body, SPRITE_PAD in main.ts
 VEHICLES = {'car': (42, 21), 'taxi': (43, 21), 'bus': (112, 30), 'tanker': (96, 28), 'fire': (104, 30),
             'sport': (46, 23), 'van': (54, 26), 'tractor': (50, 30), 'trailer': (112, 30), 'police': (44, 21), 'ambulance': (56, 25), 'truck': (92, 30), 'moto': (30, 12), 'farmtractor': (56, 40), 'convoy': (133, 40)}
-FILES = {'farmtractor': 'farm-tractor', 'eiffel': 'effeil'}  # the pictures named otherwise
+FILES = {'farmtractor': 'farm-tractor', 'eiffel': 'effeil', 'mecha-body': 'meca-body'}  # the pictures named otherwise
 PAINT = {'car': 0, 'sport': 0, 'van': 0, 'tractor': 0.5, 'truck': 0.7, 'farmtractor': 0}  # white vehicles the game tints: from what share of the length on (the cab alone)
 UK = ['car', 'taxi', 'bus', 'police', 'ambulance', 'truck', 'trailer']  # the United Kingdom's own, uk-*.png, the same sizes
+JP = ['car', 'kei', 'taxi', 'police', 'ambulance', 'bus', 'truck', 'moto']  # Japan's own, jp-*.png; the kei truck is one of its cars
 ITEMS = ['tank', 'ac', 'solar', 'garden', 'skylight', 'chimney']  # the sheets, left to right, top to bottom
 GEAR, WINDOWS = ['bullbar', 'armor', 'dynamite', 'rocket'], ['shutters', 'balcony', 'wide', 'flowers']
 
@@ -53,7 +54,7 @@ def vehicle(name, length, width):
     if name == 'farmtractor':  # its wheels stand well out of its body: they make its width
         rows = np.where(solid.any(1))[0]; y0, y1 = rows[0], rows[-1] + 1
     kx, ky = (x1 - x0) / length, (y1 - y0) / width
-    if name == 'moto':  # as drawn: its handlebars and mirrors stand out of its box
+    if name.endswith('moto'):  # as drawn: its handlebars and mirrors stand out of its box
         ky = kx; y0, y1 = (y0 + y1 - width * ky) / 2, (y0 + y1 + width * ky) / 2
     print(f'{name}: body {x1 - x0} x {y1 - y0:.0f}, stretched x{kx / ky:.2f} across')
     box = (x0 - PAD * kx, y0 - PAD * ky, x1 + PAD * kx, y1 + PAD * ky)
@@ -104,7 +105,7 @@ def split(sheet_name, names, prefix, size):
         if 'window-' in prefix:  # at night: the blue glass turned to lamplight
             p = np.asarray(one).astype(float); lit = np.clip((p[..., 2] - p[..., 0] - 30) / 40, 0, 1) * (p[..., 0] < 75)
             if name == 'shutters': w = lit.shape[1]; lit[:, :int(w * 0.27)] = 0; lit[:, int(w * 0.73):] = 0  # the shutters are blue too
-            if name == 'bay': lit[:int(len(lit) * 0.26)] = 0  # its slate roof
+            if name in ('bay', 'awning'): lit[:int(len(lit) * (0.26 if name == 'bay' else 0.46))] = 0  # their blue roofs
             glow = np.array([255, 206, 96]) * (0.8 + 0.2 * np.clip(p[..., 2:3] / 160, 0, 1))
             p[..., :3] = p[..., :3] * (1 - lit[..., None]) + glow * lit[..., None]
             save(Image.fromarray(np.clip(p, 0, 255).astype('uint8'), 'RGBA'), f'{prefix}{name}-lit')
@@ -140,9 +141,13 @@ OUT.mkdir(exist_ok=True)
 cut = {k: vehicle(k, *size) for k, size in VEHICLES.items()}
 for k, start in PAINT.items(): save(paint_of(cut[k], start), k + '-paint')
 cut |= {'uk-' + k: vehicle('uk-' + k, *VEHICLES[k]) for k in UK}
-for k, start in {'uk-car': 0, 'uk-truck': 0.74}.items(): save(paint_of(cut[k], start), k + '-paint')
+cut |= {'jp-' + k: vehicle('jp-' + k, *VEHICLES['car' if k == 'kei' else k]) for k in JP}
+for k, start in {'uk-car': 0, 'uk-truck': 0.74, 'jp-car': 0, 'jp-kei': 0.57, 'jp-truck': 0.74}.items(): save(paint_of(cut[k], start), k + '-paint')
 whole('eiffel', 960); whole('arc-roof', 400); whole('arc-front', 400); whole('arc-ruin', 480); whole('ruin', 640); whole('ruin-2', 640); split('roof-damage.png', DAMAGE, 'damage-', 200); whole('crane-lattice', 420, turn=True); split('crane-parts.png', CRANE, 'crane-', 120)
-for name, size in (('bigben', 960), ('nessie', 900), ('nessie-flipper', 128), ('nessie-water', 480)): whole(name, size, solid=128)
+for name, size in (('bigben', 960), ('nessie', 900), ('nessie-flipper', 128), ('nessie-water', 480), ('pagoda', 960), ('mecha-body', 640)): whole(name, size, solid=128)
+split('meca-parts.png', ['foot', 'hand', 'arm'], 'mecha-', 220); split('jp-icons.png', ['ramen', 'jouets', None], 'icon-', 128)  # None: the robot's helmet, a lifebelt once small: its whole body instead, looking down
+face = Image.open(OUT / 'mecha-body.webp').transpose(Image.Transpose.ROTATE_270); face.thumbnail((128, 128), Image.LANCZOS); save(face, 'icon-mecha')
+split('jp-windows.png', ['slide', 'lattice', 'awning', 'balcony'], 'jp-window-', 96)
 split('uk-icons.png', ['pub', 'salon', 'nessie'], 'icon-', 128); split('uk-windows.png', ['sash', 'bay', 'arch', 'flowers'], 'uk-window-', 96)
 whole('trex', 720); whole('trex-foot', 128)
 split('props.png', PROPS, 'prop-', 160); split('flames.png', '1234', 'flame-', 110); split('smoke.png', '1234', 'smoke-', 110); whole('island', 640)

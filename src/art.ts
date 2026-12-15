@@ -113,6 +113,33 @@ import ukWindowSashLitUrl from '../assets/art/uk-window-sash-lit.webp';
 import ukWindowBayLitUrl from '../assets/art/uk-window-bay-lit.webp';
 import ukWindowArchLitUrl from '../assets/art/uk-window-arch-lit.webp';
 import ukWindowFlowersLitUrl from '../assets/art/uk-window-flowers-lit.webp';
+import jpCarUrl from '../assets/art/jp-car.webp';
+import jpCarPaintUrl from '../assets/art/jp-car-paint.webp';
+import jpKeiUrl from '../assets/art/jp-kei.webp';
+import jpKeiPaintUrl from '../assets/art/jp-kei-paint.webp';
+import jpTaxiUrl from '../assets/art/jp-taxi.webp';
+import jpBusUrl from '../assets/art/jp-bus.webp';
+import jpPoliceUrl from '../assets/art/jp-police.webp';
+import jpAmbulanceUrl from '../assets/art/jp-ambulance.webp';
+import jpTruckUrl from '../assets/art/jp-truck.webp';
+import jpTruckPaintUrl from '../assets/art/jp-truck-paint.webp';
+import jpMotoUrl from '../assets/art/jp-moto.webp';
+import pagodaUrl from '../assets/art/pagoda.webp';
+import mechaBodyUrl from '../assets/art/mecha-body.webp';
+import mechaFootUrl from '../assets/art/mecha-foot.webp';
+import mechaHandUrl from '../assets/art/mecha-hand.webp';
+import mechaArmUrl from '../assets/art/mecha-arm.webp';
+import iconRamenUrl from '../assets/art/icon-ramen.webp';
+import iconJouetsUrl from '../assets/art/icon-jouets.webp';
+import iconMechaUrl from '../assets/art/icon-mecha.webp';
+import jpWindowSlideUrl from '../assets/art/jp-window-slide.webp';
+import jpWindowLatticeUrl from '../assets/art/jp-window-lattice.webp';
+import jpWindowAwningUrl from '../assets/art/jp-window-awning.webp';
+import jpWindowBalconyUrl from '../assets/art/jp-window-balcony.webp';
+import jpWindowSlideLitUrl from '../assets/art/jp-window-slide-lit.webp';
+import jpWindowLatticeLitUrl from '../assets/art/jp-window-lattice-lit.webp';
+import jpWindowAwningLitUrl from '../assets/art/jp-window-awning-lit.webp';
+import jpWindowBalconyLitUrl from '../assets/art/jp-window-balcony-lit.webp';
 
 const URLS = {
   car: carUrl, 'car-paint': carPaintUrl, taxi: taxiUrl, bus: busUrl, tanker: tankerUrl, fire: fireUrl, asphalt: asphaltUrl, roof: roofUrl,
@@ -196,6 +223,33 @@ const URLS = {
   'uk-window-bay-lit': ukWindowBayLitUrl,
   'uk-window-arch-lit': ukWindowArchLitUrl,
   'uk-window-flowers-lit': ukWindowFlowersLitUrl,
+  'jp-car': jpCarUrl,
+  'jp-car-paint': jpCarPaintUrl,
+  'jp-kei': jpKeiUrl,
+  'jp-kei-paint': jpKeiPaintUrl,
+  'jp-taxi': jpTaxiUrl,
+  'jp-bus': jpBusUrl,
+  'jp-police': jpPoliceUrl,
+  'jp-ambulance': jpAmbulanceUrl,
+  'jp-truck': jpTruckUrl,
+  'jp-truck-paint': jpTruckPaintUrl,
+  'jp-moto': jpMotoUrl,
+  'pagoda': pagodaUrl,
+  'mecha-body': mechaBodyUrl,
+  'mecha-foot': mechaFootUrl,
+  'mecha-hand': mechaHandUrl,
+  'mecha-arm': mechaArmUrl,
+  'icon-ramen': iconRamenUrl,
+  'icon-jouets': iconJouetsUrl,
+  'icon-mecha': iconMechaUrl,
+  'jp-window-slide': jpWindowSlideUrl,
+  'jp-window-lattice': jpWindowLatticeUrl,
+  'jp-window-awning': jpWindowAwningUrl,
+  'jp-window-balcony': jpWindowBalconyUrl,
+  'jp-window-slide-lit': jpWindowSlideLitUrl,
+  'jp-window-lattice-lit': jpWindowLatticeLitUrl,
+  'jp-window-awning-lit': jpWindowAwningLitUrl,
+  'jp-window-balcony-lit': jpWindowBalconyLitUrl,
   ambulance: ambulanceUrl,
   moto: motoUrl,
   pavement: pavementUrl,

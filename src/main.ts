@@ -1533,7 +1533,9 @@ function drawTrenches(lower: Loose[]) {
     ctx.translate(W / 2, H / 2); ctx.scale(cam.zoom, cam.zoom); ctx.translate(-camDraw.x, -camDraw.y);
     const ya = Math.min(t.inner - t.s * TRENCH_UNDER, t.outer), yb = Math.max(t.inner - t.s * TRENCH_UNDER, t.outer);
     ctx.fillStyle = '#3f4866'; ctx.fillRect(x0, ya, x1 - x0, yb - ya); // asphalt, a shade darker down there
+    if (artOn()) { artFill(ctx, 'asphalt', 380, x0, ya, x1, yb); ctx.fillStyle = 'rgba(24,22,60,0.28)'; ctx.fillRect(x0, ya, x1 - x0, yb - ya); }
     const foot = t.outer - t.s * TRENCH_SIDE; ctx.fillStyle = '#c9bd9c'; ctx.fillRect(x0, Math.min(foot, t.outer), x1 - x0, TRENCH_SIDE); // the footway by the far wall
+    if (artOn()) artFill(ctx, 'pavement', SIDEWALK * 2, x0, Math.min(foot, t.outer), x1, Math.max(foot, t.outer));
     ctx.fillStyle = '#efe6cc'; ctx.fillRect(x0, foot - (t.s > 0 ? 0 : 2), x1 - x0, 2); // its kerb
     const yc = t.inner + t.s * ((t.outer - t.s * TRENCH_SIDE - t.inner) * t.s / 2 - 0.3 * LW);
     ctx.fillStyle = '#ffd21f'; ctx.fillRect(x0, yc - 2.5, x1 - x0, 2); ctx.fillRect(x0, yc + 0.5, x1 - x0, 2); // the centre line
@@ -1789,7 +1791,7 @@ function crushUnder(x: number, y: number, hl: number, hw: number, dirX: number, 
 function stepMecha(m: Loose, dt: number) {
   const st = state, hl = tune.mecha_len / 2, hw = tune.mecha_width / 2;
   m.t += dt; m.pt += dt;
-  m.smokeT -= dt; if (m.smokeT <= 0) { m.smokeT = 0.14; addPart('smoke', m.x - m.dir * 30, m.y + 28, 150 * (1 - 0.7 * (m.down || 0)), (vr() - 0.5) * 20, (vr() - 0.5) * 20, 40 + vr() * 30, 0.9 + vr() * 0.6); }
+  m.smokeT -= dt; if (m.smokeT <= 0) { m.smokeT = 0.14; addPart('smoke', m.x - m.dir * (artOn() ? 58 : 30), m.y + (artOn() ? -m.dir * 7 : 28), 150 * (1 - 0.7 * (m.down || 0)), (vr() - 0.5) * 20, (vr() - 0.5) * 20, 40 + vr() * 30, 0.9 + vr() * 0.6); }
   if (m.phase === 'sumo') return; // the bout moves it
   if (m.phase === 'in' || m.phase === 'out') {
     m.x += m.dir * tune.mecha_speed * dt;
@@ -1891,6 +1893,29 @@ function stepSumo(sm: Loose, dt: number) {
     tr.dir = sm.side; m.dir = -sm.side; m.phase = 'out'; m.stepT = 0; tr.stepT = 0;
   }
 }
+/** Kaminari-Go's pictures, put together as the drawn one is: the feet and legs on the ground (b, its place), the arms and open hands from
+ * under the shoulder pads, then the body over them (bu, leaning on one leg). ph, its step from -1 to 1; HK, its height once knocked down. */
+function paintMecha(m: Loose, b: Loose, bu: Loose, ph: number, HK: number) {
+  const c = Math.cos(b.a), s = Math.sin(b.a), z = cam.zoom, up = (h: number) => z * (1 + h * HK * z * tune.persp);
+  const at = (f: Loose, u: number, v: number, h: number) => P(f.x + c * u - s * v, f.y + s * u + c * v, h * HK);
+  const put = (pic: ArtName, p: number[], k: number, a: number, len: number, wid: number) => { ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(a); ctx.drawImage(ART[pic], -len * k / 2, -wid * k / 2, len * k, wid * k); ctx.restore(); };
+  const limb = (p: number[], q: number[], k: number, wid: number) => put('mecha-arm', [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], k, Math.atan2(q[1] - p[1], q[0] - p[0]), Math.hypot(q[0] - p[0], q[1] - p[1]) / k + wid, wid);
+  for (const sd of [-1, 1]) {
+    const lift = m.leg === sd ? m.lift || 0 : 0, fu = ph * sd * 24 + 6, fv = sd * (36 + lift * 58), fh = Math.max(0, ph * sd) * 8 + lift * 70;
+    if (lift > 0.05) { ctx.globalAlpha = 0.25; blob({ x: b.x, y: b.y, a: b.a }, oval(fu + 8, fv + 10, 30, 22, 10), 0, '#120b2a'); ctx.globalAlpha = 1; } // the raised foot's shadow
+    const foot = at(b, fu, fv, fh + 12); limb(at(bu, 0, sd * 28, 60), foot, up(fh + 12), 24); put('mecha-foot', foot, up(fh + 12), b.a, 66, 46);
+  }
+  for (const sd of [-1, 1]) {
+    const r = m.phase === 'sumo' ? m.reach || 0 : 0, side = m.arm === sd ? m.reach || 0 : 0;
+    const hu = 48 - ph * sd * 12 + r * 34 - side * 40, hv = sd * (54 + side * 78 - r * 22), hh = 90 + side * 14, hand = at(bu, hu, hv, hh);
+    limb(at(bu, 0, sd * 54, 100), hand, up(hh), 22); put('mecha-hand', hand, up(hh), b.a + Math.atan2(hv - sd * 54, hu), 48, 48);
+  }
+  const p = at(bu, 0, 0, 112), k = up(112); ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(b.a + ph * 0.05); ctx.scale(k, k);
+  ctx.drawImage(ART['mecha-body'], -67, -71, 127, 142);
+  const glow = ctx.createRadialGradient(55, 0, 0, 55, 0, 24); glow.addColorStop(0, `rgba(255,225,90,${0.45 + 0.25 * Math.sin(m.t * 6)})`); glow.addColorStop(1, 'rgba(255,225,90,0)'); // its lamp eye
+  ctx.fillStyle = glow; ctx.fillRect(31, -24, 48, 48);
+  ctx.translate(-38.5, -0.5); ctx.rotate(Math.PI / 2); ctx.fillStyle = '#c92a2a'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('雷', 0, 0.5); ctx.restore();
+}
 /** Kaminari-Go seen from above: its feet and legs, the striped belt, the orange body, the shoulder pads, the arms
  * (hanging, thrust out to a side, or forward to grip), the white helmet with its lamp eye, ridge and beacon, the
  * chimney, and 雷 (thunder) on its back. Knocked down, it lies flat. */
@@ -1904,6 +1929,7 @@ function drawMecha(m: Loose) {
   const walking = m.phase === 'in' || m.phase === 'out', ph = walking ? Math.sin(m.t * Math.PI * 2 / (tune.mecha_step * 2)) : 0;
   const O = '#f76707', Od = '#c94d06', Ol = '#ffa94d', Wh = '#f8f9fa', Wd = '#ced4da', Gy = '#868e96', Gd = '#495057', Bk = '#212529';
   ctx.globalAlpha = 0.3; blob({ x: b.x + 14, y: b.y + 18, a: 0 }, oval(0, 0, 60, 66, 14), 0, '#120b2a'); ctx.globalAlpha = 1; // its shadow
+  if (artOn()) return paintMecha(m, b, bu, ph, HK);
   // the legs and feet: striding, or one leg raised high out to the side for the stamp (the shiko)
   for (const sd of [-1, 1]) {
     const up = m.leg === sd ? m.lift || 0 : 0, fu = ph * sd * 18, fv = sd * (36 + up * 52), fh = Math.max(0, ph * sd) * 8 + up * 70;
@@ -1959,6 +1985,7 @@ function dizzy(x: number, y: number, h: number, t: number) {
   }
 }
 function mechaIcon(x: number, y: number, k: number) { // Kaminari-Go from the front: the orange body, the white helmet, the lamp eye, the beacon
+  if (artIcon('mecha', x, y, k)) return;
   iconStart(x, y, k);
   tint(circ(0, -27, 5), 'rgba(255,190,60,0.6)'); ink(rr2(-3, -26, 6, 5, 1.5), '#ff922b', 1.4); // the beacon
   ink(rr2(-24, -6, 10, 14, 5), '#f76707'); ink(rr2(14, -6, 10, 14, 5), '#f76707'); // the shoulder pads
@@ -2748,6 +2775,7 @@ function drawPagode(c: Loose) {
   const Hm = tune.pagode_height, th = c.theta, cs = Math.cos(th), sn = Math.sin(th), z = cam.zoom;
   const at = (h: number, ox: number) => [c.x + ox, c.y + c.dir * h * sn, Math.max(0, h * cs)];
   const Q = (h: number, ox: number) => P(...(at(h, ox) as [number, number, number]));
+  if (artOn()) { if (!c.fallen) beam([c.x - 46, c.y, 0], [c.x + 46, c.y, 0], 20, '#8f877a'); return linePicture('pagoda', h => at(h, 0), 0, Hm, 106, 40); }
   const red = '#d9480f', redD = '#7a1f0a', panel = '#f3e6cc', roof = '#36454f', roofL = '#6b7f8c', roofE = '#1f2a33', gold = '#e0b13a';
   const shaft = (h0: number, h1: number, w: number, col: string) => { const n = Math.max(1, Math.round((h1 - h0) / 12)); for (let i = 0; i < n; i++) beam(at(h0 + (h1 - h0) * i / n, 0), at(h0 + (h1 - h0) * (i + 1) / n, 0), w, col); };
   if (!c.fallen) beam([c.x - 46, c.y, 0], [c.x + 46, c.y, 0], 20, '#8f877a'); // the stone court
@@ -3008,7 +3036,7 @@ function prism(pts: Loose, h0: Loose, h1: Loose, top: Loose, side: Loose, window
   return r;
 }
 const STRIPS = new Map<string, HTMLCanvasElement>(), WINDOW_ART: ArtName[] = ['window-shutters', 'window-balcony', 'window-wide', 'window-flowers'],
-  WINDOW_ART_OF: Loose = { uk: ['uk-window-sash', 'uk-window-bay', 'uk-window-arch', 'uk-window-flowers'] }; // a country's own four, else France's
+  WINDOW_ART_OF: Loose = { uk: ['uk-window-sash', 'uk-window-bay', 'uk-window-arch', 'uk-window-flowers'], jp: ['jp-window-slide', 'jp-window-lattice', 'jp-window-awning', 'jp-window-balcony'] }; // a country's own four, else France's
 /** A floor of n painted windows, in the shade of a wall lit to f (prism's): baked once, then stretched over the floor. night: 0 by day,
  * else which of three ways some of them are lit. */
 function windowStrip(n: number, style: number, f: number, night: number): HTMLCanvasElement {
@@ -3985,15 +4013,16 @@ const SPRITES = new Map<string, Loose>();
 let SPRITE_REC: Loose[] | null = null, spriteScale = 0;
 const SPRITE_PAD = 6, SPRITE_MAX = 300; // world units round the body (wheels, bars); sprites kept before the cache starts again
 /** Whether the country being played has the painted pictures (art.ts) in place of the drawn shapes; a level with "art": false stays drawn. */
-const ART_COUNTRIES = new Set(['fr', 'uk']);
+const ART_COUNTRIES = new Set(['fr', 'uk', 'jp']);
 const artOn = () => ART_COUNTRIES.has(country) && !(state && state.lv.art === false) && artReady();
 const ART_VEHICLES = new Set(['car', 'taxi', 'bus', 'tanker', 'fire', 'police', 'ambulance', 'truck', 'moto', 'trailer', 'sport', 'van', 'tractor', 'farmtractor', 'convoy', 'hay']);
 /** The name of the picture a vehicle has, the player's by its model. */
 const artName = (b: Loose): string => { const k = b.kind === 'player' ? MODELS[b.model || 'sport'].draw : b.wide && b.kind === 'truck' ? 'convoy' : b.kind; return k === 'player' ? 'sport' : k; };
 const artVehicle = (b: Loose) => ART_VEHICLES.has(artName(b)) && artOn();
 /** The picture a vehicle's name has in the country being played: its own (uk-taxi), else France's. In the United Kingdom the small car is
- * one car in two of the traffic, and the player's first. */
+ * one car in two of the traffic, and the player's first; in Japan the cars are cubes, kei trucks and saloons. */
 function artPic(b: Loose, name: string): ArtName {
+  if (country === 'jp' && name === 'car') return (['jp-car', 'jp-kei', 'car'] as ArtName[])[b.id % 3];
   const own = country + '-' + (country === 'uk' && name === 'sport' ? 'car' : name);
   return (own in ART && !(name === 'car' && b.id % 2) ? own : name) as ArtName;
 }
@@ -4001,8 +4030,9 @@ function artPic(b: Loose, name: string): ArtName {
 const artPaint = (b: Loose, name: string): string | null => name === 'truck' ? (b.kind === 'player' || country !== 'fr' ? b.color : '#3b5bdb') : ['car', 'sport', 'van', 'tractor', 'farmtractor'].includes(name) ? b.color : null;
 /** Where a picture's lamps are, as shares of its length and width: brake lights (from the middle, each side), the light bar and its width. */
 const ART_BRAKES: Record<string, [number, number]> = { car: [-0.46, 0.31], taxi: [-0.46, 0.31], police: [-0.46, 0.36], sport: [-0.46, 0.36], van: [-0.48, 0.33], ambulance: [-0.48, 0.33],
-  'uk-car': [-0.44, 0.29], 'uk-taxi': [-0.445, 0.25], 'uk-police': [-0.445, 0.3], 'uk-ambulance': [-0.465, 0.32] };
-const ART_SIREN: Record<string, [number, number]> = { fire: [0.327, 0.7], police: [-0.034, 0.68], ambulance: [0.103, 0.82], 'uk-police': [-0.058, 0.63], 'uk-ambulance': [0.171, 0.84] };
+  'uk-car': [-0.44, 0.29], 'uk-taxi': [-0.445, 0.25], 'uk-police': [-0.445, 0.3], 'uk-ambulance': [-0.465, 0.32],
+  'jp-car': [-0.47, 0.28], 'jp-kei': [-0.475, 0.31], 'jp-taxi': [-0.48, 0.36], 'jp-police': [-0.465, 0.31], 'jp-ambulance': [-0.475, 0.34] };
+const ART_SIREN: Record<string, [number, number]> = { fire: [0.327, 0.7], police: [-0.034, 0.68], ambulance: [0.103, 0.82], 'uk-police': [-0.058, 0.63], 'uk-ambulance': [0.171, 0.84], 'jp-police': [-0.065, 0.62], 'jp-ambulance': [0.13, 0.8] };
 /** A scooter's rider from above, over its picture: the jacket with its arms to the handlebars, the helmet. */
 function artRider(b: Loose) {
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(W / (b.hl * 2 + SPRITE_PAD * 2), W / (b.hl * 2 + SPRITE_PAD * 2)); ctx.lineCap = 'round';
@@ -4306,11 +4336,11 @@ function siren(b: Loose, ox: Loose, wid: Loose, h: Loose) { // a light bar: red 
 /** A light bar's lamps, red and blue taking turns, and their glow on the road; dark once the vehicle is wrecked. */
 function sirenLamps(b: Loose, ox: number, wid: number, h: number) {
   const live = b.dmg < b.value, red = Math.floor(((state && state.t) || 0) * 7 + b.id) % 2 === 0;
-  const other = country === 'uk' ? ['#38c6ff', '#1e2f6b'] : ['#ff4040', '#6b1e1e']; // British lights are all blue
+  const other = country === 'uk' ? ['#38c6ff', '#1e2f6b'] : ['#ff4040', '#6b1e1e'], own = country === 'jp' ? ['#ff6a4a', '#6b1e1e'] : ['#4a7dff', '#1e2f6b']; // British lights are all blue, Japanese ones all red
   flat(b, ox, wid / 4, 4, wid / 2 - 1, b.z + h + 3.1, live && red ? other[0] : other[1]);
-  flat(b, ox, -wid / 4, 4, wid / 2 - 1, b.z + h + 3.1, live && !red ? '#4a7dff' : '#1e2f6b');
+  flat(b, ox, -wid / 4, 4, wid / 2 - 1, b.z + h + 3.1, live && !red ? own[0] : own[1]);
   if (live) { // the glow on the road
-    const c = P(b.x, b.y, 0); ctx.globalAlpha = 0.07; ctx.fillStyle = red ? other[0] : '#4a7dff';
+    const c = P(b.x, b.y, 0); ctx.globalAlpha = 0.07; ctx.fillStyle = red ? other[0] : own[0];
     ctx.beginPath(); ctx.arc(c[0], c[1], 40 * cam.zoom, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
   }
 }

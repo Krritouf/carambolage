@@ -184,3 +184,27 @@ test('the lanterns hang over the traffic; a car thrown into a string brings its 
   expect(r).toMatchObject({ rows: 4, tornByTraffic: false, torn: true, landed: true, said: true });
   expect(r.gained).toBeGreaterThanOrEqual(r.lamps * 1500);
 });
+
+test('the painted Kaminari-Go walks in, stamps, slaps and leaves, drawn all along', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto(`${pathToFileURL(resolve('dist-single/index.html')).href}?manual=1&seed=7&scene=play&drive&country=jp&level=4`);
+  await expect.poll(() => page.evaluate(() => typeof window.game?.step)).toBe('function');
+  await page.waitForTimeout(400); // the pictures
+  const r = await page.evaluate(() => {
+    const g = window.game!, st = g.state as any, cam = g.cam as any, c = document.querySelector('canvas')!, orange: Record<string, number> = {};
+    st.bodies = [st.player]; st.phase = 'crash'; st.crashed = true;
+    st.mecha = { x: -300, y: 0, t: 0, pt: 0, phase: 'in', dir: 1, stepT: 0, smokeT: 0, n: 0, lift: 0, leg: 1, reach: 0, arm: 0 };
+    for (let i = 0; i < 1500 && st.mecha; i++) {
+      st.countdown = 60; g.step(1, false); const m = st.mecha; if (!m) break;
+      if (i % 10) continue;
+      st.parts = []; st.shake = 0; cam.x = m.x; cam.y = 0; cam.zoom = 1; g.step(0, true);
+      const d = c.getContext('2d')!.getImageData(c.width / 2 - 60, c.height / 2 - 60, 120, 120).data; let n = 0;
+      for (let k = 0; k < d.length; k += 4) if (d[k]! > 200 && d[k + 1]! > 60 && d[k + 1]! < 140 && d[k + 2]! < 60) n++;
+      orange[m.phase] = Math.min(orange[m.phase] ?? Infinity, n);
+    }
+    return orange;
+  });
+  expect(Object.keys(r).sort()).toEqual(['in', 'out', 'slap', 'stamp']);
+  for (const n of Object.values(r)) expect(n).toBeGreaterThan(1500); // its orange body, in the middle of every picture
+  expect(errors).toEqual([]);
+});

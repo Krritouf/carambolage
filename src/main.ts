@@ -417,6 +417,11 @@ function laneTargetY(ln: Loose, x: number): number {
 function drawRoundaboutGround(st: Loose) {
   const rb = st.roundabout, LW = tune.lane_width, disc = (r: number, c: string) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); };
   disc(rb.ro + 20, '#e9d8a6'); disc(rb.ro, '#4b5577'); // the pavement round it, the ring's tarmac
+  if (artOn()) for (const [name, size, R] of [['pavement', SIDEWALK * 3, rb.ro + 20], ['asphalt', 380, rb.ro]] as [ArtName, number, number][]) {
+    const hw = W / 2 / cam.zoom, hh = H / 2 / cam.zoom;
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.clip();
+    artFill(ctx, name, size, Math.max(-R, camDraw.x - hw), Math.max(-R, camDraw.y - hh), Math.min(R, camDraw.x + hw), Math.min(R, camDraw.y + hh)); ctx.restore();
+  }
   ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 3; ctx.setLineDash([22, 18]);
   for (let k = 1; k < st.lv.lanes; k++) { ctx.beginPath(); ctx.arc(0, 0, rb.ri + 18 + LW * k, 0, Math.PI * 2); ctx.stroke(); } // between the lanes
   ctx.setLineDash([]);
@@ -441,8 +446,9 @@ function drawArc(S: Loose) {
   box(0, 94, 41, 70, 84, null, side); // the attic
   for (let i = 0; i < 10; i++) box(-42 + i * 9.4, 2, 1.2, 73, 80, null, shade(stone, 0.65), -20.8); // its frieze of shields
   box(0, 96, 43, 84, 86, shade(stone, 1.08), shade(stone, 0.9)); // the attic's top
-  flat(b, 0, 0, 88, 37, 86.1, shade(stone, 0.95));
-  for (let i = 0; i < 12; i++) for (const oy of [-19.5, 19.5]) box(-44 + i * 8, 4, 2, 86, 89, shade(stone, 1.15), shade(stone, 0.85), oy); // the balustrade round the roof
+  if (artOn()) { flatPicture('arc-roof', S.x, S.y, 88, 100, 46); if (S.dmg) flat(b, 0, 0, 98, 44, 88.1, `rgba(40,30,30,${Math.min(1, S.dmg / S.value) * 0.5})`); }
+  else flat(b, 0, 0, 88, 37, 86.1, shade(stone, 0.95));
+  if (!artOn()) for (let i = 0; i < 12; i++) for (const oy of [-19.5, 19.5]) box(-44 + i * 8, 4, 2, 86, 89, shade(stone, 1.15), shade(stone, 0.85), oy); // the balustrade round the roof
   const c = P(S.x, S.y, 92); text(SHOPS.arc.name.toUpperCase(), c[0], c[1] - 10, Math.max(9, Math.round(13 * cam.zoom)), '#1b1530', 'center', 'bold');
   text(money(S.value - S.dmg), c[0], c[1] + 6, Math.max(9, Math.round(12 * cam.zoom)), '#1b1530', 'center', 'bold');
 }
@@ -1578,6 +1584,17 @@ function oval(cu: number, cv: number, ru: number, rv: number, n = 12) {
   return Array.from({ length: n }, (_, i) => { const an = i * Math.PI * 2 / n; return [cu + Math.cos(an) * ru, cv + Math.sin(an) * rv]; });
 }
 /** The T-Rex, seen from above: a swaying tail, striding legs with claws, a striped back, little arms, and a big head with its jaws open. */
+/** A picture whose height follows a line in space, at(h) for h from h0 to h1, its width (wid) along the world's x: a tower standing,
+ * leaning or fallen, a crane's jib. Cut across in n slices, each as wide as its height brings it; repeated `times` along the line. */
+function linePicture(name: ArtName, at: (h: number) => number[], h0: number, h1: number, wid: number, n: number, times = 1) {
+  const im = ART[name], per = Math.ceil(n / times), N = per * times, sh = im.height / per;
+  const pt = (i: number) => { const q = at(h0 + (h1 - h0) * i / N), p = P(q[0], q[1], q[2]); return [p[0], p[1], wid * cam.zoom * (1 + q[2] * cam.zoom * tune.persp)]; };
+  for (let i = 0; i < N; i++) {
+    const a = pt(i), b = pt(i + 1), dy = a[1] - b[1], w = (a[2] + b[2]) / 2; if (Math.abs(dy) < 0.05) continue;
+    ctx.save(); ctx.transform(w / im.width, 0, (a[0] - b[0]) / sh, dy / sh, b[0] - w / 2, b[1]);
+    ctx.drawImage(im, 0, im.height - (i % per + 1) * sh, im.width, sh, 0, 0, im.width, sh * (1 + Math.min(0.4, 0.6 / Math.abs(dy)))); ctx.restore(); // a little over the next slice: no seam
+  }
+}
 /** A picture lying flat at height h, centred on (x, y), len x wid world units, turned by a. */
 function flatPicture(name: ArtName, x: number, y: number, h: number, len: number, wid: number, a = 0) {
   const p = P(x, y, h), k = cam.zoom * (1 + h * cam.zoom * tune.persp);
@@ -2560,6 +2577,17 @@ function drawCrane(c: Loose) {
   const mast = (h: number, ox: number) => [c.x + ox, c.y + c.dir * h * sn, h * cs];
   const along = (d: number, up: number, ox = 0) => [top[0] + ox, top[1] + c.dir * (d * cs + up * sn), Math.max(0, top[2] - d * sn + up * cs)];
   const Y = '#ffc83d', YD = '#d99a00';
+  if (artOn()) {
+    if (!c.fallen) flatPicture('crane-base', c.x, c.y, 4, 42, 42);
+    linePicture('crane-lattice', h => mast(h, 0), 0, Hm, 17, 16, 2);
+    const peak = along(0, 22); beamInk(top, peak, 3, Y);
+    beam(peak, along(J * 0.92, 0), 1.2, '#495057'); beam(peak, along(-86, 0), 1.2, '#495057');
+    linePicture('crane-lattice', d => along(d, 0), -90, 0, 13, 6); linePicture('crane-lattice', d => along(d, 0), 0, J, 13, 24, 4);
+    const w = along(-80, 0), cab = along(6, 0); flatPicture('crane-weights', w[0], w[1], w[2] + 1, 26, 24);
+    flatPicture('crane-cab', cab[0], cab[1], cab[2] + 1, 24, 22, c.dir * Math.PI / 2);
+    if (!c.falling) { const tip = along(J * 0.8, 0); beam(tip, [tip[0], tip[1], 42], 1.2, '#1d1a26'); flatPicture('crane-hook', tip[0], tip[1], 40, 17, 27); }
+    return;
+  }
   if (!c.fallen) prism([[c.x - 18, c.y - 18], [c.x + 18, c.y - 18], [c.x + 18, c.y + 18], [c.x - 18, c.y + 18]], 0, 5, '#adb5bd', '#868e96'); // its concrete footing
   // the mast: two yellow rails and a zigzag of braces between them
   const n = 10, w = 6;
@@ -2674,6 +2702,7 @@ function drawEiffel(c: Loose) {
   const half = (h: number) => { const u = h / Hm; return 64 * Math.pow(1 - u, 2.2) + 4; }; // the legs' curve
   const dark = '#5e4530', mid = '#8c6a48', light = '#b08b5e', edge = '#2e2016';
   if (!c.fallen) beam([c.x - 46, c.y, 0], [c.x + 46, c.y, 0], 20, '#6b8f4e'); // the lawn of the Champ-de-Mars
+  if (artOn()) return linePicture('eiffel', h => at(h, 0), 0, Hm, 130, 40);
   // the two pairs of legs, the far pair first, each a pair of rails braced across
   for (const oy of [14, -14]) {
     const col = oy > 0 ? dark : mid;
@@ -2872,14 +2901,16 @@ function prism(pts: Loose, h0: Loose, h1: Loose, top: Loose, side: Loose, window
       const L = (u: Loose, v: Loose) => { const ax = g[i][0] + (g[j][0] - g[i][0]) * u, ay = g[i][1] + (g[j][1] - g[i][1]) * u;
         const bx = r[i][0] + (r[j][0] - r[i][0]) * u, by = r[i][1] + (r[j][1] - r[i][1]) * u; return [ax + (bx - ax) * v, ay + (by - ay) * v]; };
       if (windows.art !== undefined) { // painted windows, twice the drawn ones' size to be read, a strip a floor
-        const nA = Math.max(1, Math.round(nF / 2)), strip = windowStrip(Math.max(1, Math.round(nC / 2)), windows.art, f), lerp = (a: number[], b: number[]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const nA = Math.max(1, Math.round(nF / 2)), cA = Math.max(1, Math.round(nC / 2)), lerp = (a: number[], b: number[]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         for (let fl = 0; fl < nA; fl++) {
           const a = L(0, fl / nA), b = L(1, fl / nA), c = L(1, (fl + 1) / nA), d = L(0, (fl + 1) / nA), bot = lerp(a, b), up = lerp(c, d);
           const ux = (b[0] - a[0] + c[0] - d[0]) / 2, uy = (b[1] - a[1] + c[1] - d[1]) / 2, vx = bot[0] - up[0], vy = bot[1] - up[1];
           if (Math.abs(ux * vy - uy * vx) < 60) continue; // seen too edge-on to show
+          const strip = windowStrip(cA, windows.art, f, NIGHT ? 1 + (fl + i) % 3 : 0);
           ctx.save(); ctx.transform(ux / strip.width, uy / strip.width, vx / strip.height, vy / strip.height, up[0] - ux / 2, up[1] - uy / 2);
           ctx.drawImage(strip, 0, 0); ctx.restore();
         }
+        if (windows.stage) wallScars(windows.stage, windows.seed + i * 17.3, L, nA, cA); // a damaged shop's
         continue;
       }
       ctx.beginPath();
@@ -2896,13 +2927,17 @@ function prism(pts: Loose, h0: Loose, h1: Loose, top: Loose, side: Loose, window
   return r;
 }
 const STRIPS = new Map<string, HTMLCanvasElement>(), WINDOW_ART: ArtName[] = ['window-shutters', 'window-balcony', 'window-wide', 'window-flowers'];
-/** A floor of n painted windows, in the shade of a wall lit to f (prism's): baked once, then stretched over the floor. */
-function windowStrip(n: number, style: number, f: number): HTMLCanvasElement {
-  const key = n + '|' + style + '|' + f.toFixed(2); let cv = STRIPS.get(key); if (cv) return cv;
+/** A floor of n painted windows, in the shade of a wall lit to f (prism's): baked once, then stretched over the floor. night: 0 by day,
+ * else which of three ways some of them are lit. */
+function windowStrip(n: number, style: number, f: number, night: number): HTMLCanvasElement {
+  const key = n + '|' + style + '|' + f.toFixed(2) + '|' + night; let cv = STRIPS.get(key); if (cv) return cv;
   const C = 64, im = ART[WINDOW_ART[style]], s = Math.min(C * 0.84 / im.width, C * 0.84 / im.height);
   cv = document.createElement('canvas'); cv.width = C * n; cv.height = C; const g = cv.getContext('2d')!; g.imageSmoothingQuality = 'high';
-  for (let i = 0; i < n; i++) g.drawImage(im, C * (i + 0.5) - im.width * s / 2, (C - im.height * s) / 2, im.width * s, im.height * s);
+  const put = (pic: HTMLImageElement, i: number) => g.drawImage(pic, C * (i + 0.5) - im.width * s / 2, (C - im.height * s) / 2, im.width * s, im.height * s);
+  for (let i = 0; i < n; i++) put(im, i);
   g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(20,14,44,${Math.max(0, 0.95 - f)})`; g.fillRect(0, 0, cv.width, C);
+  g.globalCompositeOperation = 'source-over';
+  if (night) for (let i = 0; i < n; i++) if (hash01(i, night, 35) < 0.6) put(ART[(WINDOW_ART[style] + '-lit') as ArtName], i);
   STRIPS.set(key, cv); return cv;
 }
 // a rectangle in a body's frame: centre (ox, oy) along/across, size len x wid
@@ -3850,9 +3885,9 @@ function vehicleDamage(b: Loose, f: number, L: number, Wd: number) {
 const SPRITES = new Map<string, Loose>();
 let SPRITE_REC: Loose[] | null = null, spriteScale = 0;
 const SPRITE_PAD = 6, SPRITE_MAX = 300; // world units round the body (wheels, bars); sprites kept before the cache starts again
-/** Whether the level being shown uses the painted pictures (art.ts) in place of the drawn shapes. */
-let inGarage = false; // the garage's models stay drawn, whatever the last level played
-const artOn = () => !inGarage && !!(state && state.lv.art) && artReady();
+/** Whether the country being played has the painted pictures (art.ts) in place of the drawn shapes; a level with "art": false stays drawn. */
+const ART_COUNTRIES = new Set(['fr']);
+const artOn = () => ART_COUNTRIES.has(country) && !(state && state.lv.art === false) && artReady();
 const ART_VEHICLES = new Set(['car', 'taxi', 'bus', 'tanker', 'fire', 'police', 'ambulance', 'truck', 'moto', 'trailer', 'sport', 'van', 'tractor', 'farmtractor', 'convoy', 'hay']);
 /** The name of the picture a vehicle has, the player's by its model. */
 const artName = (b: Loose): string => { const k = b.kind === 'player' ? MODELS[b.model || 'sport'].draw : b.wide && b.kind === 'truck' ? 'convoy' : b.kind; return k === 'player' ? 'sport' : k; };
@@ -4357,6 +4392,11 @@ function wallScars(st: number, seed: number, L: (u: number, v: number) => number
   }
   ctx.stroke();
 }
+/** Gravel and seams over a roof's colour, held to it, from ins inside its edges. */
+function roofGrain(S: Loose, ins: number) {
+  const p = P(S.x - S.hl + ins, S.y - S.hw + ins, S.h + 0.1), k = cam.zoom * (1 + S.h * cam.zoom * tune.persp);
+  ctx.save(); ctx.translate(p[0], p[1]); ctx.scale(k, k); artFill(ctx, 'roof', 130, 0, 0, (S.hl - ins) * 2, (S.hw - ins) * 2); ctx.restore();
+}
 function drawBuilding(S: Loose) {
   const box4 = (x0: number, y0: number, x1: number, y1: number) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
   const pts = box4(S.x - S.hl, S.y - S.hw, S.x + S.hl, S.y + S.hw);
@@ -4365,7 +4405,8 @@ function drawBuilding(S: Loose) {
   const base = cam.zoom >= FINE_ZOOM ? 9 : 0; // close up, a darker plinth at street level (its top is under the building)
   if (base) prism(pts, 0, base, null, shade(col, 0.72));
   const stage = S.shop ? shopStage(S) : 0;
-  let r = prism(pts, base, top, S.ruined ? col : null, col, S.ruined ? false : stage ? { stage, seed: hash01(S.x, S.y, 33) * 1000 } : artOn() && !NIGHT ? { art: Math.floor(hash01(S.x, S.y, 34) * 4) } : true); // the cornice's top covers this one's
+  const art = artOn() ? Math.floor(hash01(S.x, S.y, 34) * 4) : undefined; // which painted windows
+  let r = prism(pts, base, top, S.ruined ? col : null, col, S.ruined ? false : stage || art !== undefined ? { stage, art, seed: hash01(S.x, S.y, 33) * 1000 } : true); // the cornice's top covers this one's
   if (!S.ruined) { // the cornice: a lighter band that juts out a little, the parapet's rim on top
     r = prism(box4(S.x - S.hl - 2.5, S.y - S.hw - 2.5, S.x + S.hl + 2.5, S.y + S.hw + 2.5), top, S.h, shade(col, 1.2), shade(col, 1.1));
   }
@@ -4373,6 +4414,7 @@ function drawBuilding(S: Loose) {
   if (S.shop) {
     if (!S.ruined) {
       roofAt(7, shade(col, 1.15));
+      if (art !== undefined) roofGrain(S, 7);
       if (stage) shopScars(S, stage, mix(S.color, '#2a2230', stage * 0.15));
       drawAwning(S, col);
       const c = P(S.x, S.y - 8, S.h), z = cam.zoom, ci = P(S.x, S.y - 16, S.h);
@@ -4386,10 +4428,7 @@ function drawBuilding(S: Loose) {
   const ins = 6, x0 = S.x - S.hl + ins, x1 = S.x + S.hl - ins, y0 = S.y - S.hw + ins, y1 = S.y + S.hw - ins;
   roofAt(ins, shade(S.color, 0.92));
   poly([[x0, y0], [x1, y0], [x1, y0 + 6], [x0 + 6, y0 + 6], [x0 + 6, y1], [x0, y1]].map((q: Loose) => P(q[0], q[1], S.h + 0.1)), shade(S.color, 0.78));
-  if (artOn()) { // gravel and seams over the building's colour, held to the roof
-    const p = P(x0, y0, S.h + 0.1), k = cam.zoom * (1 + S.h * cam.zoom * tune.persp);
-    ctx.save(); ctx.translate(p[0], p[1]); ctx.scale(k, k); artFill(ctx, 'roof', 130, 0, 0, x1 - x0, y1 - y0); ctx.restore();
-  }
+  if (art !== undefined) roofGrain(S, ins);
   drawRoofTop(S, x0 + 6, y0 + 6, x1, y1);
   return r;
 }
@@ -5231,9 +5270,9 @@ function drawModelAt(id: Loose, sx: Loose, sy: Loose, fitW: Loose) {
   const saveCam = { x: cam.x, y: cam.y, zoom: cam.zoom }, saveDraw = { x: camDraw.x, y: camDraw.y }, saveVP = VP;
   const bodies = mkPlayerBodies(id, 0, 0, 0), total = bodies.reduce((a: Loose, b: Loose) => a + b.hl * 2, 0) + 4;
   const zoom = Math.min(1.1, fitW / total), shift = bodies.length > 1 ? (bodies[1].hl) : 0;
-  inGarage = true; cam.zoom = zoom; camDraw.x = -(sx - W / 2) / zoom - shift; camDraw.y = -(sy - H / 2) / zoom; VP = [sx, sy - 160];
+  cam.zoom = zoom; camDraw.x = -(sx - W / 2) / zoom - shift; camDraw.y = -(sy - H / 2) / zoom; VP = [sx, sy - 160];
   for (const b of bodies.slice().reverse()) { const gg = up.gear[id] || {}; b.gear = { bullbar: gg.bullbar, armor: gg.armor, dynamite: gg.dynamite, rocket: gg.rocket }; drawVehicle(b); }
-  inGarage = false; cam.x = saveCam.x; cam.y = saveCam.y; cam.zoom = saveCam.zoom; camDraw.x = saveDraw.x; camDraw.y = saveDraw.y; VP = saveVP;
+  cam.x = saveCam.x; cam.y = saveCam.y; cam.zoom = saveCam.zoom; camDraw.x = saveDraw.x; camDraw.y = saveDraw.y; VP = saveVP;
 }
 
 let wheelPos = 0, titleMsg = '', titleMsgT = 0, setSel = 0, bootT = 0;

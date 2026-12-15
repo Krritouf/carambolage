@@ -1,4 +1,4 @@
-// The painted pictures (Midjourney's, cut by tools/brand/midjourney.py), for the levels with "art": true in data/levels*.json.
+// The painted pictures (Midjourney's, cut by tools/brand/midjourney.py), for the countries in main.ts's ART_COUNTRIES.
 import acUrl from '../assets/art/roof-ac.webp';
 import asphaltUrl from '../assets/art/asphalt.webp';
 import busUrl from '../assets/art/bus.webp';
@@ -47,6 +47,17 @@ import propHayUrl from '../assets/art/prop-hay.webp';
 import propCartUrl from '../assets/art/prop-cart.webp';
 import propBarrierUrl from '../assets/art/prop-barrier.webp';
 import propRampUrl from '../assets/art/prop-ramp.webp';
+import eiffelUrl from '../assets/art/eiffel.webp';
+import arcRoofUrl from '../assets/art/arc-roof.webp';
+import craneLatticeUrl from '../assets/art/crane-lattice.webp';
+import craneCabUrl from '../assets/art/crane-cab.webp';
+import craneWeightsUrl from '../assets/art/crane-weights.webp';
+import craneHookUrl from '../assets/art/crane-hook.webp';
+import craneBaseUrl from '../assets/art/crane-base.webp';
+import windowShuttersLitUrl from '../assets/art/window-shutters-lit.webp';
+import windowBalconyLitUrl from '../assets/art/window-balcony-lit.webp';
+import windowWideLitUrl from '../assets/art/window-wide-lit.webp';
+import windowFlowersLitUrl from '../assets/art/window-flowers-lit.webp';
 
 const URLS = {
   car: carUrl, 'car-paint': carPaintUrl, taxi: taxiUrl, bus: busUrl, tanker: tankerUrl, fire: fireUrl, asphalt: asphaltUrl, roof: roofUrl,
@@ -64,6 +75,17 @@ const URLS = {
   'prop-cart': propCartUrl,
   'prop-barrier': propBarrierUrl,
   'prop-ramp': propRampUrl,
+  eiffel: eiffelUrl,
+  'arc-roof': arcRoofUrl,
+  'crane-lattice': craneLatticeUrl,
+  'crane-cab': craneCabUrl,
+  'crane-weights': craneWeightsUrl,
+  'crane-hook': craneHookUrl,
+  'crane-base': craneBaseUrl,
+  'window-shutters-lit': windowShuttersLitUrl,
+  'window-balcony-lit': windowBalconyLitUrl,
+  'window-wide-lit': windowWideLitUrl,
+  'window-flowers-lit': windowFlowersLitUrl,
   ambulance: ambulanceUrl,
   moto: motoUrl,
   pavement: pavementUrl,

@@ -8,12 +8,14 @@ SRC, OUT = Path('../assets/midjourney'), Path('assets/art')
 PX, PAD = 4, 6  # pixels a world unit; room round the body, SPRITE_PAD in main.ts
 VEHICLES = {'car': (42, 21), 'taxi': (43, 21), 'bus': (112, 30), 'tanker': (96, 28), 'fire': (104, 30),
             'sport': (46, 23), 'van': (54, 26), 'tractor': (50, 30), 'trailer': (112, 30), 'police': (44, 21), 'ambulance': (56, 25), 'truck': (92, 30), 'moto': (30, 12), 'farmtractor': (56, 40), 'convoy': (133, 40)}
-FILES = {'farmtractor': 'farm-tractor'}  # the pictures named otherwise
+FILES = {'farmtractor': 'farm-tractor', 'eiffel': 'effeil'}  # the pictures named otherwise
 PAINT = {'car': 0, 'sport': 0, 'van': 0, 'tractor': 0.5, 'truck': 0.7, 'farmtractor': 0}  # white vehicles the game tints: from what share of the length on (the cab alone)
 ITEMS = ['tank', 'ac', 'solar', 'garden', 'skylight', 'chimney']  # the sheets, left to right, top to bottom
 GEAR, WINDOWS = ['bullbar', 'armor', 'dynamite', 'rocket'], ['shutters', 'balcony', 'wide', 'flowers']
 
 PROPS = ['points', 'boost', 'mult', 'rocket', 'hay', 'cart', 'barrier', 'ramp']
+
+CRANE = ['cab', 'weights', 'hook', 'base']
 
 
 def cut_out(name):
@@ -65,8 +67,11 @@ def paint_of(car, start):
     return Image.fromarray(p.astype('uint8'), 'RGBA')
 
 
-def whole(name, size):
-    im = cut_out(name + '.png'); im = im.crop(im.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
+def whole(name, size, turn=False):
+    im = cut_out(FILES.get(name, name) + '.png'); im = im.crop(im.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
+    if name == 'eiffel':  # the pink left in the gaps of its lattice: iron has no more blue than green, its windows do
+        p = np.asarray(im).copy(); iron = p[..., 2] <= p[..., 0]; p[..., 2] = np.where(iron, np.minimum(p[..., 2], p[..., 1]), p[..., 2]); im = Image.fromarray(p, 'RGBA')
+    if turn: im = im.transpose(Image.Transpose.ROTATE_90)
     im.thumbnail((size, size), Image.LANCZOS); save(im, name)
 
 
@@ -88,6 +93,12 @@ def split(sheet_name, names, prefix, size):
     for name, box in zip(names, found):
         one = sheet.crop(box); one = one.crop(one.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
         one.thumbnail((size, size), Image.LANCZOS); save(one, prefix + name)
+        if prefix == 'window-':  # at night: the blue glass turned to lamplight
+            p = np.asarray(one).astype(float); lit = np.clip((p[..., 2] - p[..., 0] - 30) / 40, 0, 1) * (p[..., 0] < 75)
+            if name == 'shutters': w = lit.shape[1]; lit[:, :int(w * 0.27)] = 0; lit[:, int(w * 0.73):] = 0  # the shutters are blue too
+            glow = np.array([255, 206, 96]) * (0.8 + 0.2 * np.clip(p[..., 2:3] / 160, 0, 1))
+            p[..., :3] = p[..., :3] * (1 - lit[..., None]) + glow * lit[..., None]
+            save(Image.fromarray(np.clip(p, 0, 255).astype('uint8'), 'RGBA'), f'window-{name}-lit')
 
 
 def items():
@@ -119,6 +130,7 @@ def textures():
 OUT.mkdir(exist_ok=True)
 cut = {k: vehicle(k, *size) for k, size in VEHICLES.items()}
 for k, start in PAINT.items(): save(paint_of(cut[k], start), k + '-paint')
+whole('eiffel', 960); whole('arc-roof', 400); whole('crane-lattice', 420, turn=True); split('crane-parts.png', CRANE, 'crane-', 120)
 whole('trex', 720); whole('trex-foot', 128)
 split('props.png', PROPS, 'prop-', 160); split('gear.png', GEAR, 'gear-', 110); split('windows.png', WINDOWS, 'window-', 96)
 items(); textures()
